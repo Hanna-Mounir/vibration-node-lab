@@ -40,6 +40,10 @@ CSS = f"""
 :root {{ {_vars(LIGHT_VARS)}; }}
 body[data-vn-theme="dark"] {{ {_vars(DARK_VARS)}; }}
 
+/* fonts: Exo 2 for text, Rajdhani for headings and labels, Orbitron for read-outs */
+[data-testid="stApp"] p, [data-testid="stApp"] label, [data-testid="stApp"] summary, [data-testid="stApp"] input,
+[data-testid="stApp"] textarea, [data-testid="stApp"] li, [data-testid="stSliderThumbValue"], [data-testid="stSliderTickBarMin"],
+[data-testid="stSliderTickBarMax"] {{ font-family: {EXO}; }}
 /* canvas: blueprint grid */
 [data-testid="stApp"] {{
   background-image: linear-gradient(var(--vn-grid) 1px, transparent 1px), linear-gradient(90deg, var(--vn-grid) 1px, transparent 1px);

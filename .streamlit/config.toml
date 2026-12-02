@@ -1,7 +1,7 @@
 [theme]
-font = "Exo 2, sans-serif"
-headingFont = "Rajdhani, sans-serif"
-codeFont = "JetBrains Mono, monospace"
+font = "Exo 2"
+headingFont = "Rajdhani"
+codeFont = "JetBrains Mono"
 baseRadius = "small"
 
 [theme.light]
