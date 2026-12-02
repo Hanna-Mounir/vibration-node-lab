@@ -345,12 +345,11 @@ def tab_physics(p, f):
         fig = go.Figure()
         for lo, hi, col, name in [(17, 50, "rgba(46,125,50,0.13)", "1× speed"), (50, 500, "rgba(43,92,138,0.07)", "harmonics"),
                                   (600, 1500, "rgba(178,106,0,0.14)", "mount band")]:
-            fig.add_vrect(x0=lo, x1=hi, fillcolor=col, line_width=0, annotation_text=name, annotation_position="top left",
-                          annotation_font_size=11)
+            ui.vband(fig, lo, hi, col, name)
         fig.add_trace(go.Scatter(x=fr, y=sm.freq_response(p, fr) * f["S_lin"], line=dict(color=RED, width=3), name=f"ζ = {p.zeta:.2f}"))
         ref = replace(p, zeta=0.1)
         fig.add_trace(go.Scatter(x=fr, y=sm.freq_response(ref, fr) * f["S_lin"], line=dict(color=GREY, dash="dot", width=1.5), name="ζ = 0.1 (comparison)"))
-        fig.add_vline(x=f["f3db"], line_dash="dot", line_color="black")
+        ui.vline(fig, f["f3db"], "f-3dB")
         fig.update_xaxes(type="log", title="Frequency (Hz)")
         fig.update_yaxes(type="log", title="Sensitivity magnitude (mV/g)")
         ui.chart(fig, 430, "Frequency response against the application bands")
@@ -365,7 +364,7 @@ def tab_physics(p, f):
         fig.add_trace(go.Scatter(x=bws, y=sm.sweep_1d(p, "bw_hz", bws, "lod_mg"), line=dict(color=RED, width=3), name="detection limit 3σ/S"))
         fig.add_trace(go.Scatter(x=[p.bw_hz], y=[f["lod_mg"]], mode="markers", marker=dict(size=12, color="black"), name="current design"))
         for v, txt in [(11.2, "ISO A/B at 24.7 Hz"), (22.4, "ISO A/B at 49.3 Hz")]:
-            fig.add_hline(y=v, line_dash="dash", line_color=GREEN, annotation_text=txt, annotation_font_size=11)
+            ui.hline(fig, v, txt, color=GREEN, dash="dash")
         fig.update_xaxes(type="log", title="Measurement bandwidth (Hz)")
         fig.update_yaxes(type="log", title="Detection limit (mg)")
         ui.chart(fig, 360, "Detection limit vs. bandwidth")
@@ -453,13 +452,13 @@ def page_acquisition():
     with t1:
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=sp["f"][1:], y=sp["amp"][1:] * 1e3, line=dict(color=RED, width=1.3), name="x axis (mg rms per line)"))
-        fig.add_hline(y=lod, line_dash="dot", line_color=GREY, annotation_text="3σ line detection limit")
-        fig.add_vline(x=f1, line_dash="dash", line_color=GREEN, annotation_text="1×")
-        fig.add_vline(x=blades * f1, line_dash="dash", line_color=BLUE, annotation_text="blade pass")
+        ui.hline(fig, lod, "3σ line detection limit", color=GREY, anchor="left")
+        ui.vline(fig, f1, "1×", color=GREEN, dash="dash")
+        ui.vline(fig, blades * f1, "blade pass", color=BLUE, dash="dash")
         if odr / 2 > 600:
-            fig.add_vrect(x0=600, x1=min(1500, odr / 2), fillcolor="rgba(178,106,0,0.12)", line_width=0, annotation_text="mount band")
+            ui.vband(fig, 600, min(1500, odr / 2), "rgba(178,106,0,0.12)", "mount band")
         fig.update_xaxes(type="log", title="Frequency (Hz)", range=[np.log10(5), np.log10(odr / 2)])
-        fig.update_yaxes(type="log", title="Amplitude (mg rms)", dtick=1)
+        fig.update_yaxes(type="log", title="Amplitude (mg rms)")
         ui.chart(fig, 440, "Averaged Hann spectrum of the x axis")
         ui.read("peaks above the dotted line are resolvable. Unbalance raises the 1× line; machine looseness adds harmonics "
                 "and broadband impacts; a loose mount lifts the mount band.")
@@ -483,8 +482,8 @@ def page_acquisition():
         for name, (fmm, zmm, _, _) in sg.MOUNT_PRESETS.items():
             fig.add_trace(go.Scatter(x=fr, y=np.abs(sg.mount_transmissibility(fr, fmm, zmm)), name=name,
                                      line=dict(width=3.5 if name == mount else 1.2)))
-        fig.add_vrect(x0=600, x1=1500, fillcolor="rgba(178,106,0,0.12)", line_width=0, annotation_text="mount band")
-        fig.add_vline(x=odr / 2, line_dash="dot", line_color="black", annotation_text="ODR/2")
+        ui.vband(fig, 600, 1500, "rgba(178,106,0,0.12)", "mount band")
+        ui.vline(fig, odr / 2, "ODR/2")
         fig.update_xaxes(type="log", title="Frequency (Hz)")
         fig.update_yaxes(type="log", title="|Transmissibility| (sensor / machine)")
         ui.chart(fig, 440, "What the mount passes to the sensor")
@@ -570,11 +569,27 @@ def page_health():
         fig.update_xaxes(title_text="Time (s)", row=2, col=1)
         ui.chart(fig, 540, "Node output on a demo sequence")
         true_g = np.array([hl.GROUP[c] for c in demo["true"]])
+        win_s = window / 3200
+        sensor = true_g == "sensor / mount fault"
+        false_raw = int(np.sum(sensor & (demo["groups_raw"] == "machine fault")))
+        false_gated = int(np.sum(sensor & (gated == "machine fault")))
+        delays = []
+        for i in np.where(np.r_[False, true_g[1:] != true_g[:-1]])[0]:
+            j = next((j for j in range(i, n) if gated[j] == true_g[i]), None)
+            if j is not None:
+                delays.append((j - i) * win_s)
+        delay = float(np.mean(delays)) if delays else 0.0
         ui.cards([
-            dict(label="Per-window agreement", value=f"{np.mean(demo['groups_raw'] == true_g)*100:.1f}", unit="%"),
-            dict(label="Gated agreement", value=f"{np.mean(gated == true_g)*100:.1f}", unit="%", meta="after persistence filter"),
+            dict(label="Per-window agreement", value=f"{np.mean(demo['groups_raw'] == true_g)*100:.1f}", unit="%",
+                 meta="raw classifier, every window"),
+            dict(label="False machine alarms", value=f"{false_gated}", unit="windows",
+                 meta=f"during sensor/mount faults (raw: {false_raw})", state="ok" if false_gated == 0 else "bad"),
+            dict(label="Confirmation delay", value=f"{delay:.2f}", unit="s", meta=f"mean over {len(delays)} changes"),
+            dict(label="Gated agreement", value=f"{np.mean(gated == true_g)*100:.1f}", unit="%",
+                 meta="lower only because of the delay"),
         ])
-        st.caption("Sequence: " + " → ".join(dict.fromkeys(demo["true"])))
+        runs = [demo["true"][0]] + [b for a, b in zip(demo["true"][:-1], demo["true"][1:]) if a != b]
+        st.caption("Sequence: " + " → ".join(runs) + f" · {n} windows of {window} samples")
     with t4:
         desc = pd.DataFrame([
             ["healthy", "healthy", "small natural unbalance, rigid mount"],

@@ -96,13 +96,58 @@ def footer():
 
 
 def fig_style(fig, h=400, title=None):
-    fig.update_layout(template="plotly_white", height=h, title=dict(text=title, font=dict(family=SERIF, size=16, color=DARK)) if title else None,
-                      font=dict(size=13), margin=dict(l=60, r=24, t=56 if title else 30, b=52),
+    fig.update_layout(template="plotly_white", height=h,
+                      title=dict(text=title, font=dict(family=SERIF, size=16, color=DARK), y=0.985, yanchor="top", x=0.01) if title else None,
+                      font=dict(size=13), margin=dict(l=60, r=24, t=92 if title else 40, b=52),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
                       colorway=[RED, BLUE, GREY, GREEN, AMBER])
     fig.update_xaxes(showline=True, linecolor="#999", mirror=False, gridcolor="#EEE")
     fig.update_yaxes(showline=True, linecolor="#999", gridcolor="#EEE")
+    # log axes: label 1-2-5 steps with plain numbers (Plotly otherwise prints every minor digit)
+    fig.for_each_xaxis(_log_ticks)
+    fig.for_each_yaxis(_log_ticks)
     return fig
+
+
+_LOG_VALS = [m * 10.0 ** e for e in range(-6, 8) for m in (1, 2, 5)]
+
+
+def _tick_label(v: float) -> str:
+    if v >= 1e4:
+        return f"{v / 1e3:g}k"
+    return f"{v:g}"
+
+
+def _log_ticks(ax):
+    if ax.type == "log":
+        ax.update(tickmode="array", tickvals=_LOG_VALS, ticktext=[_tick_label(v) for v in _LOG_VALS], dtick=None)
+
+
+def _ann(v, log):
+    import math
+    return math.log10(v) if log else v
+
+
+def vline(fig, x, text=None, color="black", dash="dot", logx=True):
+    """Vertical marker. Shapes on log axes take data values, annotations take log10 values, so add them separately."""
+    fig.add_vline(x=x, line_dash=dash, line_color=color, line_width=1.3)
+    if text:
+        fig.add_annotation(x=_ann(x, logx), y=1, xref="x", yref="paper", text=text, showarrow=False,
+                           xanchor="left", yanchor="top", xshift=3, font=dict(size=11, color=color))
+
+
+def hline(fig, y, text=None, color="black", dash="dot", logy=True, anchor="right"):
+    fig.add_hline(y=y, line_dash=dash, line_color=color, line_width=1.3)
+    if text:
+        fig.add_annotation(x=1 if anchor == "right" else 0, y=_ann(y, logy), xref="paper", yref="y", text=text,
+                           showarrow=False, xanchor=anchor, yanchor="bottom", font=dict(size=11, color=color))
+
+
+def vband(fig, x0, x1, fill, text=None, logx=True, color="#555"):
+    fig.add_vrect(x0=x0, x1=x1, fillcolor=fill, line_width=0, layer="below")
+    if text:
+        fig.add_annotation(x=_ann(x0, logx), y=1, xref="x", yref="paper", text=text, showarrow=False,
+                           xanchor="left", yanchor="top", xshift=3, yshift=-2, font=dict(size=11, color=color))
 
 
 def chart(fig, h=400, title=None):
