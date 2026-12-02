@@ -212,7 +212,7 @@ def tab_calibration(p, f):
     fig.update_yaxes(title_text="Output (mV)", row=1, col=1)
     fig.update_yaxes(title_text="Residual (mV)", row=1, col=2)
     fig.update_yaxes(title_text="SD (mV)", row=1, col=3)
-    ui.chart(fig, 400)
+    ui.chart(fig, 430, legend_y=1.14, top=86)
     st.markdown(f"**Calibration equation:** V_out = {cal['S']:.2f}·a {cal['c']:+.4f} mV  ·  "
                 f"**inverse:** â = (V_out {-cal['c']:+.4f}) / {cal['S']:.2f}")
     ui.read("dots are readings, the line is the fitted equation; a steeper line means higher sensitivity. Random residual "

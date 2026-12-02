@@ -159,11 +159,11 @@ def footer():
                 'model validated against the course reference Sensor Lab Studio (v2026-09-21)</div>', unsafe_allow_html=True)
 
 
-def fig_style(fig, h=400, title=None):
+def fig_style(fig, h=400, title=None, legend_y=1.02, top=None):
     fig.update_layout(template="plotly_white", height=h,
                       title=dict(text=title, font=dict(family=SERIF, size=16, color=DARK), y=0.985, yanchor="top", x=0.01) if title else None,
-                      font=dict(size=13), margin=dict(l=60, r=24, t=92 if title else 40, b=52),
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
+                      font=dict(size=13), margin=dict(l=60, r=24, t=top or (92 if title else 40), b=52),
+                      legend=dict(orientation="h", yanchor="bottom", y=legend_y, x=0, font=dict(size=12)),
                       colorway=[RED, BLUE, GREY, GREEN, AMBER])
     fig.update_xaxes(showline=True, linecolor="#999", mirror=False, gridcolor="#EEE")
     fig.update_yaxes(showline=True, linecolor="#999", gridcolor="#EEE")
@@ -260,8 +260,8 @@ def _darken(fig):
     return fig
 
 
-def chart(fig, h=400, title=None):
-    fig = fig_style(fig, h, title)
+def chart(fig, h=400, title=None, **kw):
+    fig = fig_style(fig, h, title, **kw)
     if is_dark():
         fig = _darken(fig)
     st.plotly_chart(fig)
