@@ -365,22 +365,22 @@ def fig_lod_bw(p, f, mode="light"):
     pa = replace(p, en_uv=48.7)
     lod_a = sm.sweep_1d(pa, "bw_hz", bws, "lod_mg")
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=bws, y=lod, line=dict(color=P["pri"], width=3), name=f"current design (e_n = {p.en_uv:g} µV/√Hz)"))
+    fig.add_trace(go.Scatter(x=bws, y=lod, line=dict(color=P["pri"], width=3), name=f"current design, e_n = {p.en_uv:g} µV/√Hz"))
     if abs(p.en_uv - 48.7) > 1e-9:
         fig.add_trace(go.Scatter(x=bws, y=lod_a, line=dict(color=P["sec"], width=2.5, dash="dash"),
-                                 name="ADXL345-matched noise (e_n = 48.7 µV/√Hz)"))
+                                 name="ADXL345 noise, e_n = 48.7 µV/√Hz"))
     fig.add_trace(go.Scatter(x=[p.bw_hz], y=[f["lod_mg"]], mode="markers", marker=dict(size=12, color=P["marker"], symbol="diamond"),
-                             name="current bandwidth"))
+                             name="current bandwidth", showlegend=False))
     enbw = 1.5 * 3200 / 4096
     line = sg.line_detection_limit_mg(3200, 4096)
     fig.add_trace(go.Scatter(x=[enbw], y=[line], mode="markers+text", marker=dict(size=13, color=P["ok"], symbol="square"),
                              text=[f"one FFT line: {line:.2f} mg"], textposition="top right", textfont=dict(color=P["ok"], size=11),
-                             name="ADXL345, one 4096-point FFT line"))
+                             name="one 4096-point FFT line (ADXL345)"))
     for v, txt in [(11.2, "ISO A/B at 24.7 Hz (11 mg)"), (22.4, "ISO A/B at 49.3 Hz (22 mg)")]:
         hline(fig, v, txt, color=P["ok"], dash="dash")
     fig.update_xaxes(type="log", title="Measurement (noise) bandwidth (Hz)")
     fig.update_yaxes(type="log", title="Detection limit 3σ/S (mg)")
-    return (style(fig, mode, 400, "Detection limit vs. bandwidth"),
+    return (style(fig, mode, 430, "Detection limit vs. bandwidth"),
             pd.DataFrame({"bandwidth (Hz)": bws, "detection limit current (mg)": lod, "detection limit ADXL345-matched (mg)": lod_a}))
 
 

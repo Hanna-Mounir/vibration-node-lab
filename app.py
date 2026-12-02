@@ -346,14 +346,12 @@ def tab_physics(p, f):
         st.markdown(f"Response error: **{e5:+.2f} %** at 500 Hz · **{e1:+.1f} %** at 1 kHz · resonance peak **×{f['peak']:.2f}**")
     st.markdown("#### Derived quantities of this design")
     ui.table(figs.derived_table(f), "derived_quantities")
-    st.markdown("#### Noise budget and temperature drift")
-    c1, c2 = st.columns(2)
-    with c1:
-        fig, df = figs.fig_lod_bw(p, f, M())
-        ui.chart(fig, "detection_limit_vs_bandwidth", data=df)
-    with c2:
-        fig, df = figs.fig_temperature(p, M())
-        ui.chart(fig, "temperature_drift", data=df)
+    st.markdown("#### Noise budget")
+    fig, df = figs.fig_lod_bw(p, f, M())
+    ui.chart(fig, "detection_limit_vs_bandwidth", data=df)
+    st.markdown("#### Temperature drift")
+    fig, df = figs.fig_temperature(p, M())
+    ui.chart(fig, "temperature_drift", data=df)
     ui.read(f"electronics dominate the noise (×{f['elec_ug'] / f['brown_ug']:.0f} above the Brownian floor), so the detection "
             "limit grows with √bandwidth. The offset drift is what the tilt and drift checks must compensate.")
 
