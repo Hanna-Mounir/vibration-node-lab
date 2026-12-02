@@ -1,0 +1,31 @@
+name: app-screenshots
+on:
+  push:
+    branches: [ci-screenshots]
+  workflow_dispatch:
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+          pip freeze | grep -i -E "streamlit|plotly|scikit|numpy|pandas" > shots_versions.txt || true
+      - name: Run app and capture
+        run: |
+          mkdir -p shots
+          streamlit run app.py --server.headless true --server.port 8501 > shots/server.log 2>&1 &
+          sleep 12
+          python tools/capture.py
+          cp shots_versions.txt shots/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
