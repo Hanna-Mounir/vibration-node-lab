@@ -687,7 +687,8 @@ PG_REPORT = st.Page(page_report, title="Report & Export", icon=":material/downlo
 PG_THEORY = st.Page(page_theory, title="Theory & References", icon=":material/menu_book:", url_path="theory")
 
 nav = st.navigation([PG_HOME, PG_SENSOR, PG_ACQ, PG_HEALTH, PG_SELF, PG_REPORT, PG_THEORY])
-st.sidebar.toggle("Dark mode", key="dark", help="Switches the whole app between the light and the dark theme.")
+st.sidebar.toggle("Dark mode", key="dark", on_change=ui.on_theme_toggle,
+                  help="Switches the whole app between the light and the dark theme.")
 st.sidebar.toggle("Student mode (show explanations)", key="student_mode")
 st.sidebar.divider()
 nav.run()

@@ -167,26 +167,48 @@ def mode() -> str:
     return "dark" if st.session_state.get("dark", False) else "light"
 
 
+def _context_mode():
+    try:
+        t = st.context.theme.type
+        return t if t in ("light", "dark") else None
+    except Exception:
+        return None
+
+
 def init_theme():
-    if "dark" not in st.session_state:
-        try:
-            st.session_state["dark"] = st.context.theme.type == "dark"
-        except Exception:
-            st.session_state["dark"] = False
+    """Until the visitor uses the switch, follow the theme the browser shows (device setting or a remembered choice)."""
+    st.session_state.setdefault("dark_src", "auto")
+    ctx = _context_mode()
+    if st.session_state["dark_src"] == "auto" and ctx is not None:
+        st.session_state["dark"] = ctx == "dark"
+    st.session_state.setdefault("dark", False)
+
+
+def on_theme_toggle():
+    st.session_state["dark_src"] = "user"
 
 
 _SYNC_JS = """<!-- vn-theme-sync -->
 <script>
 (function () {
-  const desired = "__MODE__";
+  const desired = "__MODE__", force = __FORCE__;
   const P = window.parent, doc = P.document;
-  doc.body.setAttribute("data-vn-theme", desired);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   function lum(c) { const m = (c || "").match(/[0-9.]+/g); if (!m) return 1; return (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255; }
   function native() { const app = doc.querySelector('[data-testid="stApp"]') || doc.body;
     return lum(P.getComputedStyle(app).backgroundColor) < 0.5 ? "dark" : "light"; }
-  let busy = false, tries = 0;
+  function rerun() {   // Streamlit's own "R" shortcut: re-runs the script so it sees the theme the browser shows
+    doc.dispatchEvent(new KeyboardEvent("keydown", {key: "r", bubbles: true}));
+    doc.dispatchEvent(new KeyboardEvent("keyup", {key: "r", bubbles: true}));
+  }
+  let busy = false, tries = 0, reruns = 0;
   async function sync() {
+    if (!force) {                         // follow the browser until the visitor uses the switch
+      const n = native();
+      doc.body.setAttribute("data-vn-theme", n);
+      if (n !== desired && reruns < 2) { reruns += 1; await sleep(250); if (native() !== desired) rerun(); }
+      return;
+    }
     doc.body.setAttribute("data-vn-theme", desired);
     if (busy || native() === desired || tries > 6) return;
     busy = true; tries += 1;
@@ -213,7 +235,8 @@ _SYNC_JS = """<!-- vn-theme-sync -->
 
 def theme_sync():
     """Render the invisible helper that applies the sidebar switch to the whole app (custom styling + Streamlit theme)."""
-    st.iframe(_SYNC_JS.replace("__MODE__", mode()), height=1, alt="vn-theme-sync")
+    force = "true" if st.session_state.get("dark_src") == "user" else "false"
+    st.iframe(_SYNC_JS.replace("__MODE__", mode()).replace("__FORCE__", force), height=1, alt="vn-theme-sync")
 
 
 # -------------------------------------------------------------------------------------------- components

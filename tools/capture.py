@@ -184,6 +184,7 @@ def run_light(br):
     page = ctx.new_page()
     console_errors = []
     page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+    page.on("response", lambda r: log("HTTP", r.status, r.url[:160]) if r.status >= 400 else None)
 
     go(page, ""); step(shot, page, "01_home")
     s = theme_state(page, "light start")
@@ -254,23 +255,29 @@ def run_light(br):
     step(download, page, "All data (ZIP of CSV files)", "vibration_node_data.zip", min_bytes=5000)
     go(page, "theory"); step(shot, page, "30_theory")
 
-    # ---- switch to dark with the sidebar toggle, then back
+    # ---- switch to dark with the sidebar toggle, move between pages, reload, then back to light
     go(page, "sensor_lab")
     step(toggle, page, "Dark mode"); time.sleep(2.5)
-    s = theme_state(page, "after toggle → dark")
+    s = theme_state(page, "after toggle -> dark")
     if s["native"] != "dark" or s["attr"] != "dark":
         fail("toggle to dark did not switch the theme")
     step(shot, page, "d01_sensor_after_toggle")
-    go(page, "acquisition_lab"); time.sleep(1.5)
-    s = theme_state(page, "dark after page change")
-    if s["native"] != "dark":
-        fail("dark lost after page change")
+    page.get_by_role("link", name="Acquisition Lab").first.click(); settle(page); time.sleep(1.5)
+    s = theme_state(page, "dark after sidebar navigation")
+    if s["native"] != "dark" or s["attr"] != "dark":
+        fail("dark lost after sidebar navigation")
     step(shot, page, "d02_acq_dark")
+    go(page, "health_lab"); time.sleep(3)
+    s = theme_state(page, "dark after full reload")
+    on = page.locator('[data-testid="stCheckbox"]').filter(has_text="Dark mode").locator("input").first.is_checked()
+    log("toggle state after reload:", on)
+    if s["native"] != "dark" or s["attr"] != "dark" or not on:
+        fail("dark choice not kept after reload")
     step(toggle, page, "Dark mode"); time.sleep(2.5)
-    s = theme_state(page, "after toggle → light")
+    s = theme_state(page, "after toggle -> light")
     if s["native"] != "light" or s["attr"] != "light":
         fail("toggle back to light did not switch the theme")
-    step(shot, page, "d03_acq_back_to_light")
+    step(shot, page, "d03_health_back_to_light")
     log("console errors (light context):", len(console_errors), console_errors[:5])
     ctx.close()
 
