@@ -140,6 +140,13 @@ h3::before, h4::before {{ content: ""; display: inline-block; width: 8px; height
 .vn-table td {{ padding: 7px 8px; border-bottom: 1px solid var(--vn-border); color: var(--vn-text); }}
 .vn-table tr.r1 {{ background: var(--vn-alt); }}
 
+/* equal-size boxes: one grid per row, every cell stretches to the tallest */
+.vn-row {{ display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; align-items: stretch; margin: 4px 0 6px; }}
+.vn-row .vn-step {{ height: 100%; box-sizing: border-box; }}
+@media (max-width: 800px) {{ .vn-row {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+@media (max-width: 640px) {{ .vn-row {{ grid-template-columns: 1fr; }} }}
+.vn-grid.c3 {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+@media (max-width: 900px) {{ .vn-grid.c3 {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
 /* node signal chain */
 .vn-flow {{ display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 6px 0 18px; }}
 .vn-node {{ flex: 1 1 140px; min-width: 130px; background: var(--vn-panel); border: 1px solid var(--vn-border); border-radius: 3px;
@@ -271,9 +278,9 @@ def _lab(text: str) -> str:
     return out
 
 
-def cards(items):
-    """items: list of dicts {label, value, unit, meta, hint, state, delta}"""
-    out = ['<div class="vn-grid">']
+def cards(items, cols=None):
+    """items: list of dicts {label, value, unit, meta, hint, state, delta}; cols=3 forces three equal columns."""
+    out = [f'<div class="vn-grid{" c3" if cols == 3 else ""}">']
     for it in items:
         cls = "vn-card " + it.get("state", "")
         out.append(f'<div class="{cls}"><div class="lab"><span class="st"></span>{_lab(it["label"])}</div>'
@@ -343,6 +350,13 @@ def html_table(rows, header, name: str):
     plain = pd.DataFrame([[re.sub("<[^>]+>", "", str(c)) for c in r] for r in rows], columns=header)
     st.download_button("Table (CSV)", data=lambda: figs.csv_bytes(plain), file_name=f"{_slug(name)}.csv", mime="text/csv",
                        key=f"dlt_{_slug(name)}", icon=":material/download:", on_click="ignore")
+
+
+def boxes(items):
+    """A row of equal-size boxes. items: list of (kicker, title, text)."""
+    cells = "".join(f'<div class="vn-step"><div class="n">{html.escape(k)}</div><div class="t">{html.escape(t)}</div>'
+                    f'<p>{html.escape(d)}</p></div>' for k, t, d in items)
+    st.markdown(f'<div class="vn-row" style="--n:{len(items)}">{cells}</div>', unsafe_allow_html=True)
 
 
 def flow(nodes):

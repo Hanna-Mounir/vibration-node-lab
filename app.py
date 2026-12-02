@@ -126,37 +126,30 @@ def page_home():
     p = DEFAULTS
     f = sm.figures_of_merit(p)
     ui.cards([
-        dict(label="Sensitivity", value=f"{f['S']:.1f}", unit="mV/g", meta="model design point (m = 1 mg, k = 100 N/m)"),
+        dict(label="Sensitivity", value=f"{f['S']:.1f}", unit="mV/g", meta="design point m = 1 mg, k = 100 N/m"),
         dict(label="Bandwidth f-3dB", value=f"{f['f3db']:.0f}", unit="Hz", meta="≥ 1.5 kHz for the mount band", state="ok"),
         dict(label="1× line detection limit", value=f"{sg.line_detection_limit_mg(3200, 4096):.2f}", unit="mg",
              meta="3σ, N = 4096 · ISO A/B boundary 11 mg", state="ok"),
         dict(label="Nonlinearity", value=f"{f['nl']:.2f}", unit="% FS", meta="±4 g · requirement ≤ 1.2 %", state="ok"),
         dict(label="Health window", value="256", unit="samples", meta="80 ms at 3200 Hz"),
         dict(label="Decision gate", value="7/12 · 2/4", unit="", meta="machine alarm · sensor doubt"),
-    ])
+    ], cols=3)
 
     st.markdown("### Four self-checks")
-    c = st.columns(4)
-    checks = [("A1", "Sensor-health classifier", "Random forest on 13 window features names healthy, machine and sensor/mount faults."),
-              ("A2", "Electrostatic self-test", "ADXL345 self-test at ±16 g compared with datasheet limits and the commissioning baseline."),
-              ("A3", "Mount check", "Gravity direction, 0.6–1.5 kHz energy and impacts reveal a loose or moved sensor."),
-              ("A4", "Drift check", "Temperature-compensated offset and noise floor tracked against the baseline.")]
-    for col, (k, t, d) in zip(c, checks):
-        col.markdown(f'<div class="vn-step"><div class="n">CHECK {k}</div><div class="t">{t}</div><p>{d}</p></div>', unsafe_allow_html=True)
+    ui.boxes([("CHECK A1", "Health classifier", "Random forest on 13 window features names healthy, machine and sensor/mount faults."),
+              ("CHECK A2", "Self-test", "ADXL345 electrostatic self-test at ±16 g against datasheet limits and the commissioning baseline."),
+              ("CHECK A3", "Mount check", "Gravity direction, 0.6–1.5 kHz energy and impacts reveal a loose or moved sensor."),
+              ("CHECK A4", "Drift check", "Temperature-compensated offset and noise floor tracked against the baseline.")])
 
     st.markdown("### Explore the labs")
-    steps = [
-        (PG_SENSOR, "01", "Sensor Lab", "Design the MEMS element: sensitivity, noise, bandwidth, linearity; sweep any parameter."),
-        (PG_ACQ, "02", "Acquisition Lab", "Machine, mount and ADXL345 settings through the FFT to an ISO 10816 zone."),
-        (PG_HEALTH, "03", "Sensor-Health Lab", "Inject faults, train the classifier, watch the gated decision or upload a recording."),
-        (PG_SELF, "04", "Self-Test & Drift", "Self-test limits, gain loss, offset drift and drift-correction methods."),
-        (PG_REPORT, "05", "Report & Export", "Download a full design report (HTML) and every data set (ZIP of CSV)."),
-    ]
-    cols = st.columns(len(steps))
-    for col, (pg, n, t, d) in zip(cols, steps):
-        with col:
-            st.markdown(f'<div class="vn-step"><div class="n">LAB {n}</div><div class="t">{t}</div><p>{d}</p></div>', unsafe_allow_html=True)
-            st.page_link(pg, label="Open", icon=":material/arrow_forward:")
+    labs = [(PG_SENSOR, "LAB 01", "Sensor Lab", "Design the MEMS element: sensitivity, noise, bandwidth and linearity; sweep any parameter."),
+            (PG_ACQ, "LAB 02", "Acquisition Lab", "Machine, mount and ADXL345 settings through the FFT to an ISO 10816 zone."),
+            (PG_HEALTH, "LAB 03", "Sensor-Health Lab", "Inject faults, train the classifier, watch the gated decision, upload a log."),
+            (PG_SELF, "LAB 04", "Self-Test & Drift", "Self-test limits, gain loss, offset drift and drift-correction methods."),
+            (PG_REPORT, "LAB 05", "Report & Export", "Download the design report (HTML) and every data set (ZIP of CSV).")]
+    ui.boxes([(k, t, d) for _, k, t, d in labs])
+    for col, (pg, _, t, _) in zip(st.columns(len(labs)), labs):
+        col.page_link(pg, label=f"Open {t}", icon=":material/arrow_forward:")
     ui.read("every chart has an <b>Export</b> menu (interactive HTML, data as CSV) and a camera icon for PNG; every table can be "
             "downloaded as CSV; the <b>Report &amp; Export</b> page bundles everything. Switch between light and dark mode in the sidebar.")
 
@@ -202,8 +195,13 @@ def sensor_sidebar() -> sm.SensorParams:
     if c2.button("Clear", icon=":material/close:", width="stretch"):
         st.session_state.pop("baseline", None)
     if "baseline" in st.session_state:
-        sb.caption("Cards show the change against the pinned baseline design.")
+        sb.caption("Cards show the change against the pinned baseline; sweeps and the frequency response draw it dotted.")
     return current_params()
+
+
+def baseline_params():
+    b = st.session_state.get("baseline")
+    return sm.SensorParams(**b[0]) if b and b[0] else None
 
 
 def _delta(key, value):
@@ -300,8 +298,12 @@ def tab_sweeps(p):
     b = c[1].number_input("To", value=float(hi), key=f"sw_to_{par}")
     logy = c[2].checkbox("log y", key="sw_logy")
     xs = np.geomspace(a, b, int(npts)) if (islog and a > 0 and b > 0) else np.linspace(a, b, int(npts))
-    fig, df = figs.fig_sweep(p, par, q1, q2, xs, logy, M())
+    base = baseline_params()
+    fig, df = figs.fig_sweep(p, par, q1, q2, xs, logy, M(), base=base)
     ui.chart(fig, f"sweep_{par}", data=df)
+    if q2 != "none":
+        fig, df = figs.fig_tradeoff(p, par, q1, q2, xs, M(), base=base)
+        ui.chart(fig, f"tradeoff_{par}_{q1}_{q2}", data=df)
     ui.read("the curves show how each quantity changes when only this parameter changes. Straight lines on log-log axes "
             "are power laws; sensitivity and bandwidth moving in opposite directions is the S × f0² trade-off.")
 
@@ -337,7 +339,7 @@ def tab_physics(p, f):
         st.latex(r"f_0=\frac{1}{2\pi}\sqrt{\frac{k}{m}},\qquad |H(f)|=\frac{1}{\sqrt{(1-r^2)^2+(2\zeta r)^2}},\; r=\frac{f}{f_0}")
         st.latex(r"a_{n,Brown}=\frac{\sqrt{4k_BT\,\omega_0/(mQ)}}{g},\qquad a_{n,el}=\frac{e_n G}{S_V}")
     with c2:
-        fig, df = figs.fig_freqresp(p, f, M())
+        fig, df = figs.fig_freqresp(p, f, M(), base=baseline_params())
         ui.chart(fig, "frequency_response", data=df)
         e5 = (sm.freq_response(p, np.array([500.0]))[0] - 1) * 100
         e1 = (sm.freq_response(p, np.array([1000.0]))[0] - 1) * 100
@@ -462,7 +464,7 @@ def page_health():
         dict(label="Window", value=f"{window}", unit="samples", meta=f"{window / 3200 * 1e3:.0f} ms at 3200 Hz"),
     ])
     tabs = st.tabs(["Confusion matrix", "Feature importance", "Isolation Forest", "Gated decision on a demo stream",
-                    "Analyse a recording", "Fault classes"])
+                    "Window-length study", "Analyse a recording", "Fault classes"])
     with tabs[0]:
         ui.chart(figs.fig_confusion(hm["cm"], M()), "confusion_matrix",
                  data=pd.DataFrame(hm["cm"], index=hl.CLASSES, columns=hl.CLASSES).reset_index().rename(columns={"index": "true \\ predicted"}))
@@ -496,10 +498,39 @@ def page_health():
         runs = [demo["true"][0]] + [b for a, b in zip(demo["true"][:-1], demo["true"][1:]) if a != b]
         st.caption("Sequence: " + " → ".join(runs) + f" · {dm['n']} windows of {window} samples")
     with tabs[4]:
-        tab_upload(m, c)
+        tab_window_study(c)
     with tabs[5]:
+        tab_upload(m, c)
+    with tabs[6]:
         ui.table(figs.FAULT_CLASSES, "fault_classes")
     ui.footer()
+
+
+@st.cache_data(show_spinner="Training 15 classifiers (5 window lengths × 3 fault severities) — about a minute …")
+def window_study(per_class):
+    return figs.compute_window_study(per_class)
+
+
+def tab_window_study(c):
+    st.markdown("How long must a window be before the node recognises subtle faults? The study trains the full node for "
+                "window lengths of 32–512 samples at fault severities 0.3, 0.6 and 1.0 (same data size as in the sidebar).")
+    key = f"ws_done_{c['per']}"
+    if not st.session_state.get(key):
+        if st.button("Run window-length study", icon=":material/play_arrow:", type="primary", key="ws_run"):
+            st.session_state[key] = True
+        else:
+            ui.read("the study trains 15 classifiers and takes about a minute the first time; the result is kept for this "
+                    "data size.")
+            return
+    df = window_study(c["per"])
+    ui.chart(figs.fig_window_study(df, M(), chosen=c["window"]), "window_length_study",
+             data=df.round(3))
+    show = df.rename(columns={"window": "Window (samples)", "severity": "Severity", "accuracy": "Accuracy (%)",
+                              "decision_accuracy": "Decision accuracy (%)", "macro_f1": "Macro F1",
+                              "if_caught": "Isolation Forest caught (%)", "if_false_alarms": "Isolation Forest false alarms (%)"})
+    ui.table(show.round(2), "window_length_study_table")
+    ui.read("short windows react fast but miss subtle faults; past 256 samples (80 ms) the gain is small while the decision "
+            "delay keeps growing. The dotted line marks the window chosen in the sidebar.")
 
 
 @st.cache_data(show_spinner=False)

@@ -35,8 +35,10 @@ PAL = {
                   heat=[[0.0, "rgba(14,116,144,0.03)"], [0.35, "rgba(14,116,144,0.30)"], [0.7, "#0E7490"], [1.0, "#083344"]],
                   dots="rgba(14,116,144,0.25)"),
 }
-FONT = "Exo 2, Segoe UI, sans-serif"
-HEAD_FONT = "Rajdhani, Exo 2, sans-serif"
+# Charts use system fonts only: Plotly measures legend text when it draws, so a web font that arrives later
+# would widen the text and make legend entries overlap.
+FONT = "Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+HEAD_FONT = "Segoe UI Semibold, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
 
 
 def pal(mode: str) -> dict:
@@ -64,7 +66,8 @@ def style(fig, mode="light", h=400, title=None, legend_y=1.02, top=None):
         if title else None,
         font=dict(family=FONT, size=13, color=P["text"]),
         margin=dict(l=64, r=28, t=top or (92 if title else 40), b=54),
-        legend=dict(orientation="h", yanchor="bottom", y=legend_y, x=0, font=dict(size=12), bgcolor="rgba(0,0,0,0)"),
+        legend=dict(orientation="h", yanchor="bottom", y=legend_y, x=0, font=dict(size=12, family=FONT), bgcolor="rgba(0,0,0,0)",
+                    itemsizing="constant", tracegroupgap=6),
         colorway=[P["pri"], P["sec"], P["neu"], P["ok"], P["warn"], P["bad"]],
         hoverlabel=dict(font=dict(family=FONT)),
     )
@@ -194,7 +197,8 @@ def calibration_tables(p, cal):
     return dict(se_s=se_s, s_res=s_res, fs=fs, table=ds, readings=readings)
 
 
-def fig_sweep(p, par, q1, q2="none", xs=None, logy=True, mode="light"):
+def fig_sweep(p, par, q1, q2="none", xs=None, logy=True, mode="light", base=None):
+    """One-parameter sweep of q1 (left axis) and optionally q2 (right axis); `base` = pinned baseline design to compare."""
     P = pal(mode)
     _, _, lo, hi, islog = sm.SWEEPABLE[par]
     if xs is None:
@@ -203,9 +207,17 @@ def fig_sweep(p, par, q1, q2="none", xs=None, logy=True, mode="light"):
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(go.Scatter(x=xs, y=y1, mode="lines+markers", marker=dict(size=5), line=dict(color=P["pri"], width=2.5),
                              name=Q_LABEL[q1]), secondary_y=False)
+    df = pd.DataFrame({SWEEP_LABEL[par]: xs, Q_LABEL[q1]: y1})
+    if base is not None:
+        yb = sm.sweep_1d(base, par, xs, q1)
+        fig.add_trace(go.Scatter(x=xs, y=yb, mode="lines", line=dict(color=P["neu"], width=2, dash="dot"),
+                                 name="baseline design"), secondary_y=False)
+        fig.add_trace(go.Scatter(x=[getattr(base, par)], y=[sm.quantity(base, q1)], mode="markers",
+                                 marker=dict(size=11, color=P["neu"], symbol="diamond-open", line=dict(width=2)),
+                                 name="baseline point"), secondary_y=False)
+        df[Q_LABEL[q1] + " (baseline)"] = yb
     fig.add_trace(go.Scatter(x=[getattr(p, par)], y=[sm.quantity(p, q1)], mode="markers",
                              marker=dict(size=13, color=P["marker"], symbol="diamond"), name="current design"), secondary_y=False)
-    df = pd.DataFrame({SWEEP_LABEL[par]: xs, Q_LABEL[q1]: y1})
     if q2 != "none":
         y2 = sm.sweep_1d(p, par, xs, q2)
         fig.add_trace(go.Scatter(x=xs, y=y2, mode="lines", line=dict(color=P["sec"], dash="dash", width=2.5), name=Q_LABEL[q2]),
@@ -219,9 +231,48 @@ def fig_sweep(p, par, q1, q2="none", xs=None, logy=True, mode="light"):
         if qk == "xgap":
             fig.add_trace(go.Scatter(x=[xs[0], xs[-1]], y=[0.3, 0.3], mode="lines", line=dict(color=P["warn"], dash="dot"),
                                      name="pull-in limit 0.3"), secondary_y=sec)
+        if qk == "nl":
+            fig.add_trace(go.Scatter(x=[xs[0], xs[-1]], y=[1.2, 1.2], mode="lines", line=dict(color=P["bad"], dash="dot"),
+                                     name="nonlinearity limit 1.2 % FS"), secondary_y=sec)
     fig.update_xaxes(title_text=SWEEP_LABEL[par], type="log" if islog else "linear")
     fig.update_yaxes(title_text=Q_LABEL[q1], secondary_y=False, type="log" if logy else "linear")
-    return style(fig, mode, 440), df
+    return style(fig, mode, 450), df
+
+
+LIMITS = {"f3db": (1500, "≥", "requirement f-3dB ≥ 1.5 kHz"), "xgap": (0.3, "≤", "pull-in limit x/d0 ≤ 0.3"),
+          "nl": (1.2, "≤", "nonlinearity ≤ 1.2 % FS"), "lod_mg": (11.0, "≤", "ISO A/B boundary 11 mg")}
+
+
+def fig_tradeoff(p, par, q1, q2, xs, mode="light", base=None):
+    """Trade-off curve: q1 against q2 while `par` is swept; designs that meet every listed limit are highlighted."""
+    P = pal(mode)
+    y = sm.sweep_1d(p, par, xs, q1)
+    x = sm.sweep_1d(p, par, xs, q2)
+    ok = np.ones(len(xs), bool)
+    for k, (lim, sign, _) in LIMITS.items():
+        if k in ("lod_mg",):
+            continue
+        v = sm.sweep_1d(p, par, xs, k)
+        ok &= (v >= lim) if sign == "≥" else (v <= lim)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x, y=y, mode="lines", line=dict(color=P["neu"], width=1.5), name=f"sweep of {sm.SWEEPABLE[par][0].lower()}",
+                             text=[f"{SWEEP_LABEL[par]} = {v:.3g}" for v in xs], hoverinfo="text+x+y"))
+    fig.add_trace(go.Scatter(x=x[ok], y=y[ok], mode="markers", marker=dict(color=P["ok"], size=7),
+                             name="meets f-3dB, nonlinearity and pull-in limits", text=[f"{SWEEP_LABEL[par]} = {v:.3g}" for v in xs[ok]],
+                             hoverinfo="text+x+y"))
+    if base is not None:
+        fig.add_trace(go.Scatter(x=[sm.quantity(base, q2)], y=[sm.quantity(base, q1)], mode="markers",
+                                 marker=dict(size=12, color=P["neu"], symbol="diamond-open", line=dict(width=2)), name="baseline design"))
+    fig.add_trace(go.Scatter(x=[sm.quantity(p, q2)], y=[sm.quantity(p, q1)], mode="markers",
+                             marker=dict(size=15, color=P["marker"], symbol="star"), name="current design"))
+    if q2 in LIMITS:
+        vline(fig, LIMITS[q2][0], LIMITS[q2][2], color=P["ok"], dash="dash", logx=sm.QUANTITIES[q2][2])
+    if q1 in LIMITS:
+        hline(fig, LIMITS[q1][0], LIMITS[q1][2], color=P["ok"], dash="dash", logy=sm.QUANTITIES[q1][2])
+    fig.update_xaxes(title=Q_LABEL[q2], type="log" if sm.QUANTITIES[q2][2] else "linear")
+    fig.update_yaxes(title=Q_LABEL[q1], type="log" if sm.QUANTITIES[q1][2] else "linear")
+    df = pd.DataFrame({SWEEP_LABEL[par]: xs, Q_LABEL[q2]: x, Q_LABEL[q1]: y, "meets limits": ok})
+    return style(fig, mode, 440, f"Trade-off: {Q_LABEL[q1].split(' [')[0].lower()} against {Q_LABEL[q2].split(' [')[0].lower()}"), df
 
 
 def fig_map(p, px, py, qm, ng=24, mode="light"):
@@ -282,7 +333,7 @@ def derived_table(f):
                         columns=["Derived quantity", "Value", "Unit", "What it means", "Formula"])
 
 
-def fig_freqresp(p, f, mode="light"):
+def fig_freqresp(p, f, mode="light", base=None):
     P = pal(mode)
     fr = np.logspace(0.5, 4.3, 500)
     fig = go.Figure()
@@ -291,28 +342,46 @@ def fig_freqresp(p, f, mode="light"):
         vband(fig, lo, hi, col, name, color=P["neu"])
     y = sm.freq_response(p, fr) * f["S_lin"]
     y01 = sm.freq_response(replace(p, zeta=0.1), fr) * f["S_lin"]
-    fig.add_trace(go.Scatter(x=fr, y=y, line=dict(color=P["pri"], width=3), name=f"ζ = {p.zeta:.2f}"))
-    fig.add_trace(go.Scatter(x=fr, y=y01, line=dict(color=P["neu"], dash="dot", width=1.5), name="ζ = 0.1 (comparison)"))
+    fig.add_trace(go.Scatter(x=fr, y=y, line=dict(color=P["pri"], width=3), name=f"current design (ζ = {p.zeta:.2f})"))
+    fig.add_trace(go.Scatter(x=fr, y=y01, line=dict(color=P["neu"], dash="dot", width=1.5), name="same design with ζ = 0.1"))
+    data = {"frequency (Hz)": fr, f"|S| current (mV/g)": y, "|S| zeta=0.1 (mV/g)": y01}
+    if base is not None:
+        fb = sm.figures_of_merit(base)
+        yb = sm.freq_response(base, fr) * fb["S_lin"]
+        fig.add_trace(go.Scatter(x=fr, y=yb, line=dict(color=P["sec"], dash="dash", width=2), name="baseline design"))
+        data["|S| baseline (mV/g)"] = yb
     vline(fig, f["f3db"], "f-3dB", color=P["warn"])
     fig.update_xaxes(type="log", title="Frequency (Hz)")
     fig.update_yaxes(type="log", title="Sensitivity magnitude (mV/g)")
-    df = pd.DataFrame({"frequency (Hz)": fr, f"|S| zeta={p.zeta:.2f} (mV/g)": y, "|S| zeta=0.1 (mV/g)": y01})
-    return style(fig, mode, 440, "Frequency response against the application bands"), df
+    return style(fig, mode, 450, "Frequency response against the application bands"), pd.DataFrame(data)
 
 
 def fig_lod_bw(p, f, mode="light"):
+    """Detection limit against noise bandwidth, for the current design and for the ADXL345-matched noise, with the
+    3σ limit of one 4096-point FFT line of the real ADXL345 at 3200 Hz and the ISO Class I A/B boundaries."""
     P = pal(mode)
     bws = np.logspace(0, np.log10(5000), 60)
     lod = sm.sweep_1d(p, "bw_hz", bws, "lod_mg")
+    pa = replace(p, en_uv=48.7)
+    lod_a = sm.sweep_1d(pa, "bw_hz", bws, "lod_mg")
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=bws, y=lod, line=dict(color=P["pri"], width=3), name="detection limit 3σ/S"))
+    fig.add_trace(go.Scatter(x=bws, y=lod, line=dict(color=P["pri"], width=3), name=f"current design (e_n = {p.en_uv:g} µV/√Hz)"))
+    if abs(p.en_uv - 48.7) > 1e-9:
+        fig.add_trace(go.Scatter(x=bws, y=lod_a, line=dict(color=P["sec"], width=2.5, dash="dash"),
+                                 name="ADXL345-matched noise (e_n = 48.7 µV/√Hz)"))
     fig.add_trace(go.Scatter(x=[p.bw_hz], y=[f["lod_mg"]], mode="markers", marker=dict(size=12, color=P["marker"], symbol="diamond"),
-                             name="current design"))
-    for v, txt in [(11.2, "ISO A/B at 24.7 Hz"), (22.4, "ISO A/B at 49.3 Hz")]:
+                             name="current bandwidth"))
+    enbw = 1.5 * 3200 / 4096
+    line = sg.line_detection_limit_mg(3200, 4096)
+    fig.add_trace(go.Scatter(x=[enbw], y=[line], mode="markers+text", marker=dict(size=13, color=P["ok"], symbol="square"),
+                             text=[f"one FFT line: {line:.2f} mg"], textposition="top right", textfont=dict(color=P["ok"], size=11),
+                             name="ADXL345, one 4096-point FFT line"))
+    for v, txt in [(11.2, "ISO A/B at 24.7 Hz (11 mg)"), (22.4, "ISO A/B at 49.3 Hz (22 mg)")]:
         hline(fig, v, txt, color=P["ok"], dash="dash")
-    fig.update_xaxes(type="log", title="Measurement bandwidth (Hz)")
-    fig.update_yaxes(type="log", title="Detection limit (mg)")
-    return style(fig, mode, 370, "Detection limit vs. bandwidth"), pd.DataFrame({"bandwidth (Hz)": bws, "detection limit (mg)": lod})
+    fig.update_xaxes(type="log", title="Measurement (noise) bandwidth (Hz)")
+    fig.update_yaxes(type="log", title="Detection limit 3σ/S (mg)")
+    return (style(fig, mode, 400, "Detection limit vs. bandwidth"),
+            pd.DataFrame({"bandwidth (Hz)": bws, "detection limit current (mg)": lod, "detection limit ADXL345-matched (mg)": lod_a}))
 
 
 def fig_temperature(p, mode="light"):
@@ -541,6 +610,43 @@ def fig_decision(signal, fs, window, true_labels, raw_groups, gated, mode="light
     if true_labels is not None:
         df.insert(2, "true condition", true_labels)
     return style(fig, mode, 560, title), df
+
+
+def compute_window_study(per_class=120, windows=(32, 64, 128, 256, 512), severities=(0.3, 0.6, 1.0), progress=None):
+    """Train the node for every window length × fault severity and collect the hold-out scores."""
+    rows = []
+    total = len(windows) * len(severities)
+    for i, sev in enumerate(severities):
+        for j, w in enumerate(windows):
+            X, y = hl.make_dataset(window=w, per_class=per_class, severity=sev)
+            m = hl.train_models(X, y)
+            hm = health_metrics(m)
+            rows.append(dict(window=w, severity=sev, accuracy=hm["acc"] * 100, decision_accuracy=hm["group_acc"] * 100,
+                             macro_f1=hm["f1"], if_caught=hm["if_caught"] * 100, if_false_alarms=hm["if_fa"] * 100))
+            if progress:
+                progress((i * len(windows) + j + 1) / total)
+    return pd.DataFrame(rows)
+
+
+def fig_window_study(df, mode="light", chosen=256):
+    P = pal(mode)
+    cols = {0.3: P["bad"], 0.6: P["warn"], 1.0: P["pri"]}
+    fig = make_subplots(rows=1, cols=2, horizontal_spacing=0.1,
+                        subplot_titles=("Accuracy, 11 classes (%)", "Decision accuracy: healthy / machine / sensor (%)"))
+    for sev, g in df.groupby("severity"):
+        c = cols.get(round(sev, 1), P["neu"])
+        fig.add_trace(go.Scatter(x=g["window"], y=g["accuracy"], mode="lines+markers", line=dict(color=c, width=2.5),
+                                 name=f"severity {sev:g}", legendgroup=str(sev)), 1, 1)
+        fig.add_trace(go.Scatter(x=g["window"], y=g["decision_accuracy"], mode="lines+markers", line=dict(color=c, width=2.5),
+                                 name=f"severity {sev:g}", legendgroup=str(sev), showlegend=False), 1, 2)
+    for col in (1, 2):
+        fig.add_vline(x=chosen, line_dash="dot", line_color=P["ok"], row=1, col=col)
+    fig.update_xaxes(type="log", tickvals=[32, 64, 128, 256, 512], ticktext=["32", "64", "128", "256", "512"],
+                     title_text="Window length (samples)")
+    fig.update_yaxes(range=[60, 101])
+    fig = style(fig, mode, 430, legend_y=1.14, top=90)
+    fig.update_xaxes(tickmode="array", tickvals=[32, 64, 128, 256, 512], ticktext=["32", "64", "128", "256", "512"])
+    return fig
 
 
 FAULT_CLASSES = pd.DataFrame([

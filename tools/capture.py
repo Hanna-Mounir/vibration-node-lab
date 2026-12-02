@@ -233,7 +233,13 @@ def run_light(br):
     # baseline + heavier proof mass
     step(lambda pg: (pg.get_by_role("button", name="Pin", exact=True).click(), settle(pg)), page)
     step(slide_to, page, "Proof mass", 1.82); step(shot, page, "09_requirements_heavy_mass_vs_baseline")
+    step(tab, page, "Parameter study"); step(select, page, "Parameter", "Proof mass")
+    step(select, page, "Quantity", "Sensitivity"); step(select, page, "Second quantity", "Bandwidth")
+    step(shot, page, "09b_sweep_vs_baseline")
+    step(tab, page, "Transducer physics"); step(shot, page, "09c_physics_vs_baseline")
+    step(slide_to, page, "Proof mass", 1.0)
     step(lambda pg: (pg.get_by_role("button", name="Clear", exact=True).click(), settle(pg)), page)
+    step(tab, page, "Parameter study"); step(shot, page, "09d_sweep_mass_tradeoff")
     step(select, page, "Start from", "ADXL345"); step(tab, page, "Calibration & statistics"); step(shot, page, "10_sensor_adxl_matched")
     step(select, page, "Start from", "Design point")
 
@@ -255,6 +261,13 @@ def run_light(br):
     step(tab, page, "Feature importance"); step(shot, page, "18_health_features")
     step(tab, page, "Isolation Forest"); step(shot, page, "19_health_isolation_forest")
     step(tab, page, "Gated decision on a demo stream"); step(shot, page, "20_health_demo")
+    step(tab, page, "Window-length study")
+    def run_study(pg):
+        pg.get_by_role("button", name="Run window-length study").click()
+        settle(pg, timeout=600)
+        if pg.get_by_role("button", name="Run window-length study").count():
+            fail("window study did not run")
+    step(run_study, page); step(shot, page, "20b_health_window_study")
     step(tab, page, "Analyse a recording")
     step(download, page, "Sample recording (CSV)", "sample_adxl345_recording.csv", min_bytes=100000)
     def upload(pg):
