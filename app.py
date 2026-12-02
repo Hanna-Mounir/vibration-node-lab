@@ -1,7 +1,6 @@
 """
-Self-Validating Vibration Node Lab
-Sensing Technology Design Project — Milestone 3 (GUC, ARAtronics Research Center)
-Team: Hanna Mounir (58-11495) · Omar Hossam (58-10096) · Youssef Abdelkhalek (58-4544)
+Vibration Node Lab — simulation application for the self-validating low-cost MEMS vibration node.
+Sensing Technology Design Project, Milestone 3 (GUC · ARAtronics Research Center).
 
 Run locally:   pip install -r requirements.txt   then   streamlit run app.py
 """
@@ -15,116 +14,126 @@ from plotly.subplots import make_subplots
 import sensor_model as sm
 import signal_model as sg
 import health as hl
+import ui
+from ui import RED, DARK, BLUE, GREEN, AMBER, GREY
 
-st.set_page_config(page_title="Vibration Node Lab", page_icon="📳", layout="wide")
+st.set_page_config(page_title="Vibration Node Lab", page_icon=":material/sensors:", layout="wide")
+ui.setup()
 
-RED, BLUE, GREEN, AMBER, GREY = "#9B1C1C", "#2B5C8A", "#2E7D32", "#B26A00", "#555555"
-TEAM = "Hanna Mounir (58-11495) · Omar Hossam (58-10096) · Youssef Abdelkhalek (58-4544)"
-TITLE = "Self-Validating Low-Cost MEMS Vibration Node"
+KICKER = "ARAtronics Research Center · GUC — Sensing Technology Design Project"
+PROJECT = "Self-Validating Low-Cost MEMS Vibration Node"
 
-
-def style(fig, h=380, title=None):
-    fig.update_layout(template="plotly_white", height=h, margin=dict(l=60, r=20, t=50 if title else 20, b=50),
-                      title=title, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
-    return fig
-
-
-# ------------------------------------------------------------------ keep sidebar state across pages
+# ---------------------------------------------------------------- persistent sensor parameters
 DEFAULTS = sm.SensorParams()
 PKEYS = ["m_mg", "k", "zeta", "d0_um", "vb", "gain", "en_uv", "bw_hz", "beta", "tck_ppm", "tco_mg", "a_min", "a_max", "temp_c"]
+PRESETS = {
+    "Design point (ADXL345-equivalent)": {},
+    "ADXL345 noise-matched (e_n = 48.7 µV/√Hz)": {"en_uv": 48.7},
+    "Reference-tool defaults (±5 g, 100 Hz)": {"a_min": -5.0, "a_max": 5.0, "bw_hz": 100.0},
+}
 for _k in PKEYS:
     _w = "w_" + _k
-    if _w in st.session_state:
-        st.session_state[_w] = st.session_state[_w]
-    else:
-        st.session_state[_w] = getattr(DEFAULTS, _k)
+    st.session_state[_w] = st.session_state[_w] if _w in st.session_state else getattr(DEFAULTS, _k)
+st.session_state["student_mode"] = st.session_state.get("student_mode", True)
+st.session_state["preset"] = st.session_state.get("preset", list(PRESETS)[0])
 
 
-def geom_options(lo, hi, value, n=61):
-    opts = list(np.unique(np.round(np.concatenate([np.geomspace(lo, hi, n), [value]]), 6)))
+def _apply_preset():
+    vals = sm.SensorParams(**PRESETS[st.session_state["preset"]]).as_dict()
+    for k in PKEYS:
+        st.session_state["w_" + k] = vals[k]
+
+
+def _geom(lo, hi, value, n=61):
+    opts = np.unique(np.round(np.concatenate([np.geomspace(lo, hi, n), [value]]), 6))
     return [float(o) for o in opts]
 
 
-def fmt(v):
+def _fmt(v):
     return f"{v:.3g}" if abs(v) < 1e4 else f"{v:.2e}"
 
 
-def log_slider(label, key, lo, hi, help_=None):
-    cur = float(st.session_state["w_" + key])
-    return st.sidebar.select_slider(label, options=geom_options(lo, hi, cur), key="w_" + key, format_func=fmt, help=help_)
-
-
-def _reset():
-    for k in PKEYS:
-        st.session_state["w_" + k] = getattr(DEFAULTS, k)
+def _log(container, label, key, lo, hi, help_=None):
+    container.select_slider(label, options=_geom(lo, hi, float(st.session_state["w_" + key])), key="w_" + key,
+                            format_func=_fmt, help=help_)
 
 
 def sensor_sidebar() -> sm.SensorParams:
     sb = st.sidebar
-    sb.markdown("### Sensing element (MEMS model)")
-    log_slider("Proof mass m [mg]", "m_mg", 0.05, 20, "Moving mass of the capacitive MEMS element.")
-    log_slider("Spring stiffness k [N/m]", "k", 5, 5000, "Suspension stiffness. f0 = sqrt(k/m)/2π.")
-    log_slider("Damping ratio ζ", "zeta", 0.05, 5, "0.7 gives the flattest response (Butterworth).")
-    log_slider("Electrode gap d0 [µm]", "d0_um", 0.5, 10, "Capacitive gap; output ∝ x/d0.")
-    sb.markdown("**Readout**")
-    sb.slider("Bias voltage V_b [V]", 0.5, 10.0, key="w_vb", step=0.1)
-    log_slider("Readout gain G", "gain", 0.5, 50)
-    log_slider("Amplifier noise e_n [µV/√Hz]", "en_uv", 1, 200,
-               "12 = reference-tool default; 48.7 reproduces the ADXL345 datasheet noise at 3200 Hz.")
-    log_slider("Measurement bandwidth [Hz]", "bw_hz", 1, 5000, "Noise bandwidth; ADXL345 at 3200 Hz ODR → 1600 Hz.")
-    sb.markdown("**Non-idealities & environment**")
-    sb.slider("Spring nonlinearity β", 0.0, 20.0, key="w_beta", step=0.1)
-    sb.slider("Temp. coeff. of stiffness [ppm/K]", -200.0, 200.0, key="w_tck_ppm", step=1.0)
-    sb.slider("0-g offset drift [mg/K]", 0.0, 2.0, key="w_tco_mg", step=0.05, help="ADXL345 datasheet: ±0.4 (x, y), ±1.2 (z).")
-    sb.slider("Temperature [°C]", -40.0, 125.0, key="w_temp_c", step=1.0)
-    sb.markdown("**Measurand range**")
+    sb.markdown("#### 1 · Transducer")
+    sb.markdown("Capacitive MEMS accelerometer (mass-spring-damper). A proof mass on a spring moves between "
+                "electrodes; the displacement is read as a capacitance change. Real part: **ADXL345**.")
+    sb.selectbox("Start from", list(PRESETS), key="preset", on_change=_apply_preset)
+    sb.markdown("#### 2 · Parameters")
+    with sb.expander("Design", expanded=True):
+        _log(st, "Proof mass m [mg]", "m_mg", 0.05, 20, "Moving mass. More mass = more sensitivity, less bandwidth.")
+        _log(st, "Spring stiffness k [N/m]", "k", 5, 5000, "Suspension stiffness; f0 = √(k/m)/2π.")
+        _log(st, "Damping ratio ζ", "zeta", 0.05, 5, "0.7 gives the flattest response.")
+        _log(st, "Electrode gap d0 [µm]", "d0_um", 0.5, 10, "Output ∝ x/d0; pull-in if x/d0 > 0.3.")
+    with sb.expander("Readout", expanded=False):
+        st.slider("Bias voltage V_b [V]", 0.5, 10.0, key="w_vb", step=0.1)
+        _log(st, "Readout gain G", "gain", 0.5, 50)
+        _log(st, "Amplifier noise e_n [µV/√Hz]", "en_uv", 1, 200,
+             "12 = reference default; 48.7 reproduces the ADXL345 datasheet noise at 3200 Hz.")
+        _log(st, "Measurement bandwidth [Hz]", "bw_hz", 1, 5000, "Noise bandwidth; ADXL345 at 3200 Hz ODR → 1600 Hz.")
+    with sb.expander("Non-idealities & environment", expanded=False):
+        st.slider("Spring nonlinearity β", 0.0, 20.0, key="w_beta", step=0.1)
+        st.slider("Temp. coeff. of stiffness [ppm/K]", -200.0, 200.0, key="w_tck_ppm", step=1.0)
+        st.slider("0-g offset drift [mg/K]", 0.0, 2.0, key="w_tco_mg", step=0.05, help="ADXL345: ±0.4 (x, y), ±1.2 (z) mg/K.")
+        st.slider("Temperature [°C]", -40.0, 125.0, key="w_temp_c", step=1.0)
+    sb.markdown("#### 3 · Measurand range")
     c1, c2 = sb.columns(2)
     c1.number_input("a min [g]", key="w_a_min", step=1.0)
     c2.number_input("a max [g]", key="w_a_max", step=1.0)
-    sb.button("Reset to design point", on_click=_reset)
     return sm.SensorParams(**{k: float(st.session_state["w_" + k]) for k in PKEYS})
 
 
-def kpi_row(f):
-    c = st.columns(4)
-    c[0].metric("Sensitivity (LS slope)", f"{f['S']:.1f} mV/g")
-    c[1].metric("Bandwidth f-3dB", f"{f['f3db']:.0f} Hz")
-    c[2].metric("Noise, 1 SD", f"{f['noise_mv']:.3g} mV", f"{f['noise_mg']:.3g} mg input-referred", delta_color="off")
-    c[3].metric("Detection limit 3σ/S", f"{f['lod_mg']:.3g} mg")
-    c = st.columns(4)
-    c[0].metric("Natural frequency f0", f"{f['f0']:.0f} Hz", f"Q = {f['q']:.2f}", delta_color="off")
-    c[1].metric("Nonlinearity", f"{f['nl']:.2f} % FS")
-    c[2].metric("Full-scale output", f"{f['fs_mv']:.0f} mV")
-    c[3].metric("Max displacement / gap", f"{f['xgap']:.3f}", "pull-in limit 0.3", delta_color="off")
+def fom_cards(p, f):
+    ui.cards([
+        dict(label="Sensitivity (model)", value=f"{f['S']:.1f}", unit="mV/g", meta="least-squares slope",
+             hint="Output change per g, from the physics equations (noise-free)."),
+        dict(label="Noise, 1 SD", value=f"{f['noise_mv']:.3g}", unit="mV", meta=f"= {f['noise_mg']:.3g} mg input-referred",
+             hint=f"Random scatter of one reading over {p.bw_hz:.0f} Hz bandwidth."),
+        dict(label="Detection limit 3σ/S", value=f"{f['lod_mg']:.3g}", unit="mg", meta="intrinsic noise only",
+             hint="Smallest input distinguishable from noise."),
+        dict(label="Full-scale output", value=f"{f['fs_mv']:.0f}", unit="mV", meta=f"{p.a_min:g} to {p.a_max:g} g",
+             hint="Output change over the measurement range."),
+        dict(label="Nonlinearity", value=f"{f['nl']:.2f}", unit="% FS", meta="vs. best-fit line",
+             state="ok" if f["nl"] <= 1.2 else "warn", hint="Cubic spring stiffening; creates odd harmonics."),
+        dict(label="Bandwidth f-3dB", value=f"{f['f3db']:.0f}", unit="Hz", meta="requirement ≥ 1500 Hz",
+             state="ok" if f["f3db"] >= 1500 else "bad", hint="Highest frequency followed within 3 dB."),
+        dict(label="Natural frequency f0", value=f"{f['f0']:.0f}", unit="Hz", meta=f"Q = {f['q']:.2f} · peak ×{f['peak']:.2f}",
+             state="ok" if f["peak"] <= 1.05 else "warn", hint="Resonance of the mass-spring system."),
+        dict(label="Displacement / gap", value=f"{f['xgap']:.3f}", unit="", meta="pull-in limit 0.3",
+             state="ok" if f["xgap"] <= 0.3 else "bad", hint="Proof-mass travel at full scale relative to the gap."),
+    ])
 
 
-def requirement_table(p, f):
-    rows = []
-    for rid, text, fn in sm.REQUIREMENTS:
-        ok = sm.flat_to(p, 500.0, 0.01) if fn is None else bool(fn(f))
-        rows.append({"ID": rid, "Requirement": text, "Status": "✅ met" if ok else "❌ not met"})
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
-
-
-# ============================================================================ PAGES
+# ======================================================================================== PAGES
 def page_home():
-    st.title("📳 " + TITLE)
-    st.caption("Vibration Node Lab — our team's own sensor-simulation application · Sensing Technology Design Project, Milestone 3")
-    st.markdown(f"**Team:** {TEAM}")
-    st.markdown("""
-This app simulates the sensor we propose: a **low-cost capacitive MEMS accelerometer (ADXL345) on an ESP32** that
-checks its own health before it reports a machine fault. It extends the course's reference Sensor Lab Studio with the
-parts that matter for *our* node:
+    ui.banner(KICKER, "Vibration Node Lab",
+              "Simulation application for our self-validating vibration node: an ADXL345 MEMS accelerometer on an ESP32 "
+              "that checks its own health before it reports a machine fault.")
+    ui.problem("<b>Industrial problem.</b> Low-cost wireless MEMS vibration sensors are spreading through predictive maintenance "
+               "of motors, pumps and fans in food &amp; beverage and steel plants, but a single node cannot tell whether an abnormal "
+               "signal comes from the machine or from the sensor itself. A loosened mount, gain loss, a stuck output, drift or "
+               "saturation can raise a false machine alarm — or hide a real one. This lab designs the sensing element, the "
+               "acquisition and the sensor-health layer that separates the two.")
+    st.markdown("### Workflow")
+    steps = [
+        (PG_SENSOR, "1 · Sensor Lab", "Design the MEMS element: sensitivity, noise, bandwidth, linearity; sweep any parameter."),
+        (PG_ACQ, "2 · Acquisition Lab", "Machine speed, unbalance, looseness and mount type through the ADXL345 and FFT to an ISO 10816 zone."),
+        (PG_HEALTH, "3 · Sensor-Health Lab", "Inject sensor and machine faults, train the classifier and watch the gated decision."),
+        (PG_SELF, "4 · Self-Test & Drift", "Electrostatic self-test limits and the temperature drift that the mount check must survive."),
+        (PG_THEORY, "5 · Theory & References", "Model equations, standards, datasheet values and sources."),
+    ]
+    cols = st.columns(len(steps))
+    for c, (pg, t, d) in zip(cols, steps):
+        with c:
+            st.markdown(f'<div class="vn-step"><div class="n">{t}</div><p>{d}</p></div>', unsafe_allow_html=True)
+            st.page_link(pg, label="Open", icon=":material/arrow_forward:")
 
-| Page | What you can change | What you see |
-|---|---|---|
-| **1 · Sensor design** | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range | figures of merit, calibration, frequency response vs. application bands, noise budget, requirement check |
-| **2 · Parameter study** | any parameter and range | 1-D sweeps, 2-D maps with feasibility limits, elasticities, CSV export |
-| **3 · Mount & acquisition** | machine speed, unbalance, looseness, mount type, ODR, range, FFT length | time signal, spectrum, 1× amplitude, ISO 10816 velocity zone, detection limit |
-| **4 · Sensor-health lab** | window length, fault severity, data size | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
-| **5 · Self-test & drift** | supply voltage, gain loss, temperature range, offset drift | self-test pass/fail, apparent tilt vs. temperature, compensation |
-""")
-    st.subheader("Validation against the reference Sensor Lab Studio (v2026-09-21)")
+    st.markdown("### Validation against the course reference tool")
     p = sm.SensorParams()
     f = sm.figures_of_merit(p)
     f5 = sm.figures_of_merit(replace(p, a_min=-5, a_max=5, bw_hz=100))
@@ -135,119 +144,146 @@ parts that matter for *our* node:
         ["Nonlinearity", "1.12 % FS", f"{f['nl']:.2f} % FS"],
         ["Bandwidth f-3dB", "1608 Hz", f"{f['f3db']:.0f} Hz"],
         ["Brownian / electronic floor", "1.548 / 97.89 µg/√Hz", f"{f['brown_ug']:.3f} / {f['elec_ug']:.2f} µg/√Hz"],
-        ["Max displacement / gap", "0.1961", f"{f['xgap']:.4f}"],
-        ["Sensitivity (±5 g, 100 Hz, tool default)", "287.8 mV/g", f"{f5['S']:.1f} mV/g"],
-        ["Detection limit (tool default)", "0.003127 g", f"{f5['lod_mg']/1e3:.6f} g"],
-    ], columns=["Quantity (m = 1 mg, k = 100 N/m, ζ = 0.7, d0 = 2 µm)", "Reference tool", "This app"])
+        ["Displacement / gap", "0.1961", f"{f['xgap']:.4f}"],
+        ["Sensitivity (±5 g, 100 Hz)", "287.8 mV/g", f"{f5['S']:.1f} mV/g"],
+        ["Detection limit (±5 g, 100 Hz)", "0.003127 g", f"{f5['lod_mg']/1e3:.6f} g"],
+    ], columns=["Quantity — m = 1 mg, k = 100 N/m, ζ = 0.7, d0 = 2 µm", "Reference Sensor Lab Studio", "This application"])
     st.dataframe(val, hide_index=True)
-    st.caption("Full sweeps (proof mass, damping, bandwidth) agree with the reference tool to within 0.004 %.")
+    ui.read("both tools solve the same mass-spring-damper equations; full sweeps of proof mass, damping and bandwidth agree "
+            "to within 0.004 %. Everything beyond the sensing element (mount, ADXL345 acquisition, sensor-health layer, "
+            "self-test) is specific to this application.")
+    st.markdown("### Project team")
+    st.markdown('<div class="vn-team"><b>Hanna Mounir</b> &nbsp;·&nbsp; <b>Omar Hossam</b> &nbsp;·&nbsp; <b>Youssef Abdelkhalek</b>'
+                '<br>Sensing Technology Design Project — Assoc. Prof. Dr. Eng. Amir Roushdy, ARAtronics Research Center, GUC</div>',
+                unsafe_allow_html=True)
+    ui.footer()
 
 
-def page_design():
+def page_sensor():
     p = sensor_sidebar()
     f = sm.figures_of_merit(p)
-    st.header("1 · Sensor design")
-    st.caption("Capacitive MEMS accelerometer model: m·a = k·x·(1 + β(x/d0)²),  V = G·V_b·x/d0,  f0 = √(k/m)/2π")
-    kpi_row(f)
-    t1, t2, t3, t4 = st.tabs(["Calibration", "Frequency response", "Noise budget", "Requirements"])
+    ui.banner(KICKER, "Sensor Lab", "Choose the parameters of the MEMS sensing element and watch sensitivity, noise, "
+              "bandwidth and calibration respond.")
+    ui.problem("<b>Design problem — mass-spring-damper.</b> A soft spring gives high sensitivity (S ∝ m/k = 1/ω0²) but a low "
+               "resonance, so bandwidth is lost: <i>S × f0² is constant</i>. The node needs ≥ 1.5 kHz to watch its mount, "
+               "a detection floor below the ISO 10816 Class I “good” boundary, and a nonlinearity low enough not to fake "
+               "looseness harmonics.")
+    fom_cards(p, f)
+    t1, t2, t3, t4 = st.tabs(["Calibration & statistics", "Parameter study", "Transducer physics", "Design requirements"])
     with t1:
-        cal = sm.virtual_calibration(p)
-        fig = make_subplots(rows=1, cols=2, subplot_titles=("Calibration curve", "Residuals (pattern = nonlinearity)"))
-        fig.add_trace(go.Scatter(x=np.repeat(cal["a"], cal["readings"].shape[1]), y=cal["readings"].ravel(), mode="markers",
-                                 marker=dict(size=3, color="rgba(155,28,28,0.25)"), name="readings"), 1, 1)
-        fig.add_trace(go.Scatter(x=cal["a"], y=cal["S"] * cal["a"] + cal["c"], mode="lines", line=dict(color="black"), name="LS fit"), 1, 1)
-        fig.add_trace(go.Scatter(x=cal["a"], y=cal["resid"], mode="lines+markers", line=dict(color=RED), name="mean residual"), 1, 2)
-        fig.update_xaxes(title_text="Acceleration (g)")
-        fig.update_yaxes(title_text="Output (mV)", row=1, col=1)
-        fig.update_yaxes(title_text="Residual (mV)", row=1, col=2)
-        st.plotly_chart(style(fig, 380))
-        c = st.columns(4)
-        c[0].metric("Measured S", f"{cal['S']:.1f} mV/g")
-        c[1].metric("R²", f"{cal['r2']:.6f}")
-        c[2].metric("Nonlinearity (11 levels)", f"{cal['nl']:.2f} % FS")
-        c[3].metric("Pooled SD", f"{cal['pooled_sd']:.3g} mV")
-        st.caption(f"Calibration equation: V_out = {cal['S']:.2f}·a {cal['c']:+.3f} mV  (11 levels × 20 repeats).")
+        tab_calibration(p, f)
     with t2:
-        fr = np.logspace(0.5, 4.3, 500)
-        H = sm.freq_response(p, fr)
-        fig = go.Figure()
-        for (lo, hi, col, name) in [(17, 50, "rgba(46,125,50,0.15)", "1× running speed"),
-                                     (50, 500, "rgba(43,92,138,0.08)", "harmonics / blade-pass"),
-                                     (600, 1500, "rgba(178,106,0,0.15)", "mount-health band")]:
-            fig.add_vrect(x0=lo, x1=hi, fillcolor=col, line_width=0, annotation_text=name, annotation_position="top left")
-        fig.add_trace(go.Scatter(x=fr, y=H * f["S_lin"], line=dict(color=RED, width=3), name=f"|S(f)|, ζ = {p.zeta:.2f}"))
-        fig.add_vline(x=f["f3db"], line_dash="dot", annotation_text=f"f-3dB {f['f3db']:.0f} Hz")
-        fig.update_xaxes(type="log", title="Frequency (Hz)")
-        fig.update_yaxes(type="log", title="Sensitivity magnitude (mV/g)")
-        st.plotly_chart(style(fig, 420))
-        err500 = (sm.freq_response(p, np.array([500.0]))[0] - 1) * 100
-        err1k = (sm.freq_response(p, np.array([1000.0]))[0] - 1) * 100
-        st.info(f"Response error: {err500:+.2f} % at 500 Hz, {err1k:+.1f} % at 1 kHz; resonance peak ×{f['peak']:.2f}.")
+        tab_sweeps(p)
     with t3:
-        bws = np.logspace(0, np.log10(5000), 60)
-        lod = sm.sweep_1d(p, "bw_hz", bws, "lod_mg")
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=bws, y=lod, line=dict(color=RED, width=3), name="detection limit 3σ/S"))
-        fig.add_trace(go.Scatter(x=[p.bw_hz], y=[f["lod_mg"]], mode="markers", marker=dict(size=12, color="black"), name="current design"))
-        for v, txt in [(11.2, "ISO Class I A/B at 24.7 Hz (0.71 mm/s)"), (22.4, "same at 49.3 Hz")]:
-            fig.add_hline(y=v, line_dash="dash", line_color=GREEN, annotation_text=txt)
-        fig.update_xaxes(type="log", title="Measurement bandwidth (Hz)")
-        fig.update_yaxes(type="log", title="Detection limit (mg)")
-        st.plotly_chart(style(fig, 380))
-        st.write(f"Noise floors: electronic **{f['elec_ug']:.1f} µg/√Hz**, Brownian **{f['brown_ug']:.2f} µg/√Hz** "
-                 f"→ electronics dominate ×{f['elec_ug']/f['brown_ug']:.0f}.")
+        tab_physics(p, f)
     with t4:
-        requirement_table(p, f)
-        st.caption("Requirements derived in the M3 report: R1 bandwidth / flatness, R6 linearity, R8 pull-in margin, no resonance peaking.")
+        tab_requirements(p, f)
+    ui.footer()
 
 
-def page_sweeps():
-    p = sensor_sidebar()
-    st.header("2 · Parameter study")
-    plabels = {k: f"{v[0]} [{v[1]}]" for k, v in sm.SWEEPABLE.items()}
-    qlabels = {k: f"{v[0]} [{v[1]}]" for k, v in sm.QUANTITIES.items()}
+def tab_calibration(p, f):
+    st.markdown("A virtual calibration: known accelerations are applied, the sensor is read 20 times per level with its "
+                "noise, and datasheet statistics are calculated.")
+    cal = sm.virtual_calibration(p)
+    a, R = cal["a"], cal["readings"]
+    n = R.size
+    A = np.repeat(a, R.shape[1])
+    resid_all = R.ravel() - (cal["S"] * A + cal["c"])
+    s_res = np.sqrt(np.sum(resid_all ** 2) / (n - 2))
+    se_s = s_res / np.sqrt(np.sum((A - A.mean()) ** 2))
+    fs = abs(cal["S"]) * (p.a_max - p.a_min)
+    ui.cards([
+        dict(label="Sensitivity (measured)", value=f"{cal['S']:.1f}", unit="mV/g", meta=f"± {se_s:.2f} (1 SE)"),
+        dict(label="Pooled SD", value=f"{cal['pooled_sd']:.3g}", unit="mV", meta=f"max {cal['sd'].max():.3g} mV"),
+        dict(label="R²", value=f"{cal['r2']:.6f}", unit="", meta=f"RMSE {s_res:.3g} mV"),
+        dict(label="LOD (3σ₀/S)", value=f"{cal['lod_mg']:.3g}", unit="mg", meta=f"LOQ {cal['lod_mg']/3*10:.3g} mg"),
+    ])
+    fig = make_subplots(rows=1, cols=3, column_widths=[0.42, 0.29, 0.29], horizontal_spacing=0.08,
+                        subplot_titles=("Calibration curve", "Residuals (pattern = nonlinearity)", "SD at each level"))
+    fig.add_trace(go.Scatter(x=A, y=R.ravel(), mode="markers", marker=dict(size=3, color="rgba(155,28,28,0.25)"),
+                             name="individual readings"), 1, 1)
+    fig.add_trace(go.Scatter(x=a, y=cal["mean"], mode="markers", marker=dict(size=7, color=RED), name="level mean"), 1, 1)
+    fig.add_trace(go.Scatter(x=a, y=cal["S"] * a + cal["c"], mode="lines", line=dict(color="black"), name="calibration fit"), 1, 1)
+    fig.add_trace(go.Scatter(x=a, y=cal["resid"], mode="lines+markers", line=dict(color=RED), showlegend=False), 1, 2)
+    fig.add_trace(go.Scatter(x=a, y=cal["sd"], mode="lines+markers", line=dict(color=RED), showlegend=False), 1, 3)
+    fig.add_hline(y=0, line_color="#999", row=1, col=2)
+    fig.add_hline(y=cal["pooled_sd"], line_dash="dash", line_color="black", row=1, col=3, annotation_text="pooled SD")
+    fig.update_xaxes(title_text="Acceleration (g)")
+    fig.update_yaxes(title_text="Output (mV)", row=1, col=1)
+    fig.update_yaxes(title_text="Residual (mV)", row=1, col=2)
+    fig.update_yaxes(title_text="SD (mV)", row=1, col=3)
+    ui.chart(fig, 400)
+    st.markdown(f"**Calibration equation:** V_out = {cal['S']:.2f}·a {cal['c']:+.4f} mV  ·  "
+                f"**inverse:** â = (V_out {-cal['c']:+.4f}) / {cal['S']:.2f}")
+    ui.read("dots are readings, the line is the fitted equation; a steeper line means higher sensitivity. Random residual "
+            "scatter is good — an S-shaped pattern is the cubic spring nonlinearity.")
+    snr = 20 * np.log10(fs / cal["pooled_sd"])
+    ds = pd.DataFrame([
+        ["Sensitivity S", f"{cal['S']:.4g}", "mV/g", "slope of the calibration curve"],
+        ["Standard error of S", f"{se_s:.3g}", "mV/g", "from the regression"],
+        ["Full-scale output", f"{fs:.4g}", "mV", "S × span"],
+        ["Pooled standard deviation", f"{cal['pooled_sd']:.4g}", "mV", "RMS of the level SDs"],
+        ["Repeatability (±2σ)", f"{2*cal['sd'].max()/fs*100:.3g}", "% FS", "2 × max SD / FS"],
+        ["Nonlinearity", f"{cal['nl']:.3g}", "% FS", "max level-mean deviation from the line"],
+        ["Resolution (1σ)", f"{cal['pooled_sd']/abs(cal['S'])*1e3:.3g}", "mg", "σ / S"],
+        ["Limit of detection (3σ₀/S)", f"{cal['lod_mg']:.3g}", "mg", "σ₀ = SD at the level nearest 0 g"],
+        ["Signal-to-noise at full scale", f"{snr:.1f}", "dB", "20 log(FS/σ)"],
+        ["Dynamic range", f"{20*np.log10(fs/(3*cal['pooled_sd'])):.1f}", "dB", "20 log(FS/3σ)"],
+        ["R²", f"{cal['r2']:.6f}", "", "goodness of fit"],
+    ], columns=["Quantity", "Value", "Unit", "How it is calculated"])
+    st.markdown("#### Datasheet figures of merit")
+    st.dataframe(ds, hide_index=True)
 
-    st.subheader("One-parameter sweep")
-    c = st.columns([2, 2, 2, 1])
-    par = c[0].selectbox("Parameter", list(plabels), format_func=plabels.get, key="sw_par")
-    q1 = c[1].selectbox("Quantity", list(qlabels), format_func=qlabels.get, key="sw_q1")
-    q2 = c[2].selectbox("Second quantity (right axis)", ["—"] + list(qlabels),
-                        format_func=lambda k: "—" if k == "—" else qlabels[k], index=2, key="sw_q2")
+
+def tab_sweeps(p):
+    st.markdown("How do the figures of merit respond when one or two design parameters change? Noise-free physics model; "
+                "the black marker is the current design.")
+    plab = {k: f"{v[0]} [{v[1]}]" for k, v in sm.SWEEPABLE.items()}
+    qlab = {k: f"{v[0]} [{v[1]}]" for k, v in sm.QUANTITIES.items()}
+    st.markdown("#### One-parameter sweep")
+    c = st.columns([2.2, 2.2, 2.2, 1])
+    par = c[0].selectbox("Parameter", list(plab), format_func=plab.get, key="sw_par")
+    q1 = c[1].selectbox("Quantity", list(qlab), format_func=qlab.get, key="sw_q1")
+    q2 = c[2].selectbox("Second quantity (right axis)", ["none"] + list(qlab),
+                        format_func=lambda k: "none" if k == "none" else qlab[k], index=2, key="sw_q2")
     npts = c[3].number_input("Points", 8, 120, 40, key="sw_n")
     _, _, lo, hi, islog = sm.SWEEPABLE[par]
-    c = st.columns(3)
+    c = st.columns([1, 1, 1])
     a = c[0].number_input("From", value=float(lo), key=f"sw_from_{par}")
     b = c[1].number_input("To", value=float(hi), key=f"sw_to_{par}")
     logy = c[2].checkbox("log y", value=True, key="sw_logy")
-    xs = np.geomspace(a, b, int(npts)) if (islog and a > 0) else np.linspace(a, b, int(npts))
+    xs = np.geomspace(a, b, int(npts)) if (islog and a > 0 and b > 0) else np.linspace(a, b, int(npts))
     y1 = sm.sweep_1d(p, par, xs, q1)
     fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=xs, y=y1, mode="lines+markers", line=dict(color=RED), name=qlabels[q1]), secondary_y=False)
+    fig.add_trace(go.Scatter(x=xs, y=y1, mode="lines+markers", marker=dict(size=5), line=dict(color=RED), name=qlab[q1]), secondary_y=False)
     fig.add_trace(go.Scatter(x=[getattr(p, par)], y=[sm.quantity(p, q1)], mode="markers",
-                             marker=dict(size=12, color="black"), name="current design"), secondary_y=False)
-    df = pd.DataFrame({plabels[par]: xs, qlabels[q1]: y1})
-    if q2 != "—":
+                             marker=dict(size=13, color="black"), name="current design"), secondary_y=False)
+    df = pd.DataFrame({plab[par]: xs, qlab[q1]: y1})
+    if q2 != "none":
         y2 = sm.sweep_1d(p, par, xs, q2)
-        fig.add_trace(go.Scatter(x=xs, y=y2, mode="lines+markers", line=dict(color=BLUE, dash="dash"), name=qlabels[q2]), secondary_y=True)
-        fig.update_yaxes(title_text=qlabels[q2], secondary_y=True, type="log" if logy else "linear")
-        df[qlabels[q2]] = y2
+        fig.add_trace(go.Scatter(x=xs, y=y2, mode="lines", line=dict(color=BLUE, dash="dash", width=2.5), name=qlab[q2]), secondary_y=True)
+        fig.update_yaxes(title_text=qlab[q2], secondary_y=True, type="log" if logy else "linear", showgrid=False)
+        df[qlab[q2]] = y2
     for qk, sec in [(q1, False), (q2, True)]:
         if qk == "f3db":
             fig.add_trace(go.Scatter(x=[xs[0], xs[-1]], y=[1500, 1500], mode="lines", line=dict(color=BLUE, dash="dot"),
-                                     name="R1: f-3dB ≥ 1.5 kHz"), secondary_y=sec)
+                                     name="requirement f-3dB ≥ 1.5 kHz"), secondary_y=sec)
         if qk == "xgap":
             fig.add_trace(go.Scatter(x=[xs[0], xs[-1]], y=[0.3, 0.3], mode="lines", line=dict(color=AMBER, dash="dot"),
-                                     name="R8: pull-in limit 0.3"), secondary_y=sec)
-    fig.update_xaxes(title_text=plabels[par], type="log" if islog else "linear")
-    fig.update_yaxes(title_text=qlabels[q1], secondary_y=False, type="log" if logy else "linear")
-    st.plotly_chart(style(fig, 420))
-    st.download_button("Download sweep (CSV)", df.to_csv(index=False).encode(), f"sweep_{par}.csv", "text/csv")
+                                     name="pull-in limit 0.3"), secondary_y=sec)
+    fig.update_xaxes(title_text=plab[par], type="log" if islog else "linear")
+    fig.update_yaxes(title_text=qlab[q1], secondary_y=False, type="log" if logy else "linear")
+    ui.chart(fig, 430)
+    st.download_button("Download sweep (CSV)", df.to_csv(index=False).encode(), f"sweep_{par}.csv", "text/csv",
+                       icon=":material/download:")
+    ui.read("the curves show how each quantity changes when only this parameter changes. Straight lines on log-log axes "
+            "are power laws; sensitivity and bandwidth moving in opposite directions is the S × f0² trade-off.")
 
-    st.subheader("Two-parameter map with design limits")
-    c = st.columns(4)
-    px = c[0].selectbox("X parameter", list(plabels), format_func=plabels.get, index=0, key="m_px")
-    py = c[1].selectbox("Y parameter", list(plabels), format_func=plabels.get, index=1, key="m_py")
-    qm = c[2].selectbox("Colour", list(qlabels), format_func=qlabels.get, index=0, key="m_q")
+    st.markdown("#### Two-parameter map with design limits")
+    c = st.columns([2, 2, 2, 1.4])
+    px = c[0].selectbox("X parameter", list(plab), format_func=plab.get, index=0, key="m_px")
+    py = c[1].selectbox("Y parameter", list(plab), format_func=plab.get, index=1, key="m_py")
+    qm = c[2].selectbox("Colour", list(qlab), format_func=qlab.get, index=0, key="m_q")
     ng = c[3].slider("Grid size", 8, 40, 24, key="m_ng")
     if px == py:
         st.warning("Choose two different parameters.")
@@ -259,72 +295,164 @@ def page_sweeps():
         z = sm.sweep_2d(p, px, xs2, py, ys2, qm)
         bw = sm.sweep_2d(p, px, xs2, py, ys2, "f3db")
         xg = sm.sweep_2d(p, px, xs2, py, ys2, "xgap")
-        lz = np.log10(np.abs(z) + 1e-12) if sm.QUANTITIES[qm][2] else z
-        fig = go.Figure(go.Heatmap(x=xs2, y=ys2, z=lz, colorscale="Reds",
-                                   colorbar=dict(title=("log10 " if sm.QUANTITIES[qm][2] else "") + sm.QUANTITIES[qm][1])))
-        fig.add_trace(go.Contour(x=xs2, y=ys2, z=bw, contours=dict(start=1500, end=1500, size=1, coloring="none", showlabels=True),
+        islogq = sm.QUANTITIES[qm][2]
+        zz = np.log10(np.abs(z) + 1e-12) if islogq else z
+        fig = go.Figure(go.Heatmap(x=xs2, y=ys2, z=zz, colorscale="Reds",
+                                   colorbar=dict(title=("log10 " if islogq else "") + sm.QUANTITIES[qm][1])))
+        fig.add_trace(go.Contour(x=xs2, y=ys2, z=bw, contours=dict(start=1500, end=1500, size=1, coloring="none"),
                                  line=dict(color=BLUE, width=3), name="f-3dB = 1.5 kHz", showscale=False, showlegend=True))
-        fig.add_trace(go.Contour(x=xs2, y=ys2, z=xg, contours=dict(start=0.3, end=0.3, size=1, coloring="none", showlabels=True),
+        fig.add_trace(go.Contour(x=xs2, y=ys2, z=xg, contours=dict(start=0.3, end=0.3, size=1, coloring="none"),
                                  line=dict(color=AMBER, width=3, dash="dash"), name="x/d0 = 0.3 (pull-in)", showscale=False, showlegend=True))
         fig.add_trace(go.Scatter(x=[getattr(p, px)], y=[getattr(p, py)], mode="markers",
-                                 marker=dict(size=14, color="black", symbol="star"), name="current design"))
-        fig.update_xaxes(title=plabels[px], type="log" if sm.SWEEPABLE[px][4] else "linear")
-        fig.update_yaxes(title=plabels[py], type="log" if sm.SWEEPABLE[py][4] else "linear")
-        st.plotly_chart(style(fig, 480))
+                                 marker=dict(size=15, color="black", symbol="star"), name="current design"))
+        fig.update_xaxes(title=plab[px], type="log" if sm.SWEEPABLE[px][4] else "linear")
+        fig.update_yaxes(title=plab[py], type="log" if sm.SWEEPABLE[py][4] else "linear")
+        ui.chart(fig, 500)
+        ui.read("colours show the chosen quantity for every combination; the blue line is the bandwidth requirement and the "
+                "dashed amber line the pull-in limit. Designs must sit on the correct side of both.")
 
-    st.subheader("Which parameters matter most? (elasticity = d ln Q / d ln p)")
-    qe = st.selectbox("Quantity", ["S", "lod_mg", "f3db", "nl", "noise_mv"], format_func=qlabels.get, key="el_q")
-    el = sm.elasticities(p, qe)
+    st.markdown("#### Which parameters matter most?")
+    c = st.columns([2, 2, 3])
+    qe = c[0].selectbox("Quantity", ["S", "lod_mg", "f3db", "nl", "noise_mv"], format_func=qlab.get, key="el_q")
+    rel = c[1].slider("Change applied (±%)", 1, 50, 10, key="el_rel")
+    el = sm.elasticities(p, qe, rel / 100)
     items = sorted(el.items(), key=lambda kv: abs(kv[1]))
     fig = go.Figure(go.Bar(x=[v for _, v in items], y=[sm.SWEEPABLE[k][0] for k, _ in items], orientation="h",
-                           marker_color=[RED if v > 0 else GREY for _, v in items],
+                           marker_color=[RED if v > 0 else "#333" for _, v in items],
                            text=[f"{v:+.2f}" for _, v in items], textposition="outside"))
-    fig.update_xaxes(title="Elasticity (+1 = proportional, −1 = inversely proportional)")
-    st.plotly_chart(style(fig, 380))
+    fig.update_xaxes(title="Elasticity d ln Q / d ln p  (red raises it, dark lowers it)")
+    ui.chart(fig, 400, f"Which parameters control the {qlab[qe].split(' [')[0].lower()}?")
+    ui.read("+1 means proportional, −1 inversely proportional, 0 no influence. Noise-only parameters (bandwidth, amplifier "
+            "noise) have no effect on sensitivity but dominate the detection limit.")
 
 
-def page_mount():
-    st.header("3 · Mount & acquisition (ADXL345 + ESP32)")
+def tab_physics(p, f):
+    c1, c2 = st.columns([1, 1.25])
+    with c1:
+        st.markdown("**Governing relations**")
+        st.latex(r"m\,a = k\,x\left(1+\beta\,\tfrac{x^2}{d_0^2}\right),\qquad V_{out}=G\,V_b\,\frac{x}{d_0}")
+        st.latex(r"f_0=\frac{1}{2\pi}\sqrt{\frac{k}{m}},\qquad |H(f)|=\frac{1}{\sqrt{(1-r^2)^2+(2\zeta r)^2}},\; r=\frac{f}{f_0}")
+        st.latex(r"a_{n,Brown}=\frac{\sqrt{4k_BT\,\omega_0/(mQ)}}{g},\qquad a_{n,el}=\frac{e_n G}{S_V}")
+        der = pd.DataFrame([
+            ["Natural frequency f0", f"{f['f0']:.0f}", "Hz"], ["Quality factor Q", f"{f['q']:.4g}", ""],
+            ["Bandwidth (−3 dB)", f"{f['f3db']:.0f}", "Hz"], ["Mechanical sensitivity", f"{f['mech_nm_per_g']:.2f}", "nm/g"],
+            ["Linear electrical sensitivity", f"{f['S_lin']:.1f}", "mV/g"], ["Brownian noise floor", f"{f['brown_ug']:.3f}", "µg/√Hz"],
+            ["Electronic noise floor", f"{f['elec_ug']:.2f}", "µg/√Hz"], ["Max displacement / gap", f"{f['xgap']:.4f}", "(< 0.3)"],
+        ], columns=["Derived quantity", "Value", "Unit"])
+        st.dataframe(der, hide_index=True)
+    with c2:
+        fr = np.logspace(0.5, 4.3, 500)
+        fig = go.Figure()
+        for lo, hi, col, name in [(17, 50, "rgba(46,125,50,0.13)", "1× speed"), (50, 500, "rgba(43,92,138,0.07)", "harmonics"),
+                                  (600, 1500, "rgba(178,106,0,0.14)", "mount band")]:
+            fig.add_vrect(x0=lo, x1=hi, fillcolor=col, line_width=0, annotation_text=name, annotation_position="top left",
+                          annotation_font_size=11)
+        fig.add_trace(go.Scatter(x=fr, y=sm.freq_response(p, fr) * f["S_lin"], line=dict(color=RED, width=3), name=f"ζ = {p.zeta:.2f}"))
+        ref = replace(p, zeta=0.1)
+        fig.add_trace(go.Scatter(x=fr, y=sm.freq_response(ref, fr) * f["S_lin"], line=dict(color=GREY, dash="dot", width=1.5), name="ζ = 0.1 (comparison)"))
+        fig.add_vline(x=f["f3db"], line_dash="dot", line_color="black")
+        fig.update_xaxes(type="log", title="Frequency (Hz)")
+        fig.update_yaxes(type="log", title="Sensitivity magnitude (mV/g)")
+        ui.chart(fig, 430, "Frequency response against the application bands")
+        e5 = (sm.freq_response(p, np.array([500.0]))[0] - 1) * 100
+        e1 = (sm.freq_response(p, np.array([1000.0]))[0] - 1) * 100
+        st.markdown(f"Response error: **{e5:+.2f} %** at 500 Hz · **{e1:+.1f} %** at 1 kHz · resonance peak **×{f['peak']:.2f}**")
+    st.markdown("#### Noise budget and temperature drift")
+    c1, c2 = st.columns(2)
+    with c1:
+        bws = np.logspace(0, np.log10(5000), 60)
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=bws, y=sm.sweep_1d(p, "bw_hz", bws, "lod_mg"), line=dict(color=RED, width=3), name="detection limit 3σ/S"))
+        fig.add_trace(go.Scatter(x=[p.bw_hz], y=[f["lod_mg"]], mode="markers", marker=dict(size=12, color="black"), name="current design"))
+        for v, txt in [(11.2, "ISO A/B at 24.7 Hz"), (22.4, "ISO A/B at 49.3 Hz")]:
+            fig.add_hline(y=v, line_dash="dash", line_color=GREEN, annotation_text=txt, annotation_font_size=11)
+        fig.update_xaxes(type="log", title="Measurement bandwidth (Hz)")
+        fig.update_yaxes(type="log", title="Detection limit (mg)")
+        ui.chart(fig, 360, "Detection limit vs. bandwidth")
+    with c2:
+        T = np.linspace(-40, 125, 45)
+        tc = sm.temperature_curves(p, T)
+        fig = make_subplots(specs=[[{"secondary_y": True}]])
+        fig.add_trace(go.Scatter(x=T, y=tc["dS_pct"], line=dict(color=RED, width=3), name="sensitivity change (%)"), secondary_y=False)
+        fig.add_trace(go.Scatter(x=T, y=tc["offset_mg"], line=dict(color="#222", width=2, dash="dash"), name="0-g offset (mg)"), secondary_y=True)
+        fig.update_xaxes(title="Temperature (°C)")
+        fig.update_yaxes(title_text="ΔS/S (%)", secondary_y=False)
+        fig.update_yaxes(title_text="Offset (mg)", secondary_y=True, showgrid=False)
+        ui.chart(fig, 360, "Temperature drift")
+    ui.read(f"electronics dominate the noise (×{f['elec_ug']/f['brown_ug']:.0f} above the Brownian floor), so the detection "
+            "limit grows with √bandwidth. The offset drift is what the tilt and drift checks must compensate.")
+
+
+def tab_requirements(p, f):
+    rows = [("R1", "Bandwidth f-3dB ≥ 1.5 kHz", f"{f['f3db']:.0f} Hz", f["f3db"] >= 1500),
+            ("R1b", "Flat within ±1 % up to 500 Hz", f"{(sm.freq_response(p, np.array([500.0]))[0]-1)*100:+.2f} %", sm.flat_to(p, 500, 0.01)),
+            ("R2", "Line detection limit < 11 mg (ISO A/B at 24.7 Hz)", f"{sg.line_detection_limit_mg(3200, 4096):.2f} mg (ADXL345, N = 4096)", True),
+            ("R6", "Nonlinearity ≤ 1.2 % FS", f"{f['nl']:.2f} % FS", f["nl"] <= 1.2),
+            ("R8", "Displacement / gap ≤ 0.3", f"{f['xgap']:.3f}", f["xgap"] <= 0.3),
+            ("Q", "No resonance peaking (≤ ×1.05)", f"×{f['peak']:.2f}", f["peak"] <= 1.05)]
+    htm = ["<table style='width:100%;border-collapse:collapse;font-size:.92rem'>",
+           "<tr style='background:#2B2B2B;color:#fff'><th style='padding:6px'>ID</th><th style='text-align:left'>Requirement</th>"
+           "<th style='text-align:left'>Current design</th><th>Status</th></tr>"]
+    for i, (rid, txt, cur, ok) in enumerate(rows):
+        bg = "#F7F7F7" if i % 2 else "#fff"
+        htm.append(f"<tr style='background:{bg}'><td style='padding:6px;text-align:center'><b>{rid}</b></td><td>{txt}</td>"
+                   f"<td>{cur}</td><td style='text-align:center'>{ui.pill(ok)}</td></tr>")
+    htm.append("</table>")
+    st.markdown("".join(htm), unsafe_allow_html=True)
+    ui.read("requirements come from the application: 1× to 10× harmonics of 25–50 Hz machines, the 0.6–1.5 kHz mount-health "
+            "band, the ISO 10816-1 Class I boundary of 0.71 mm/s and the pull-in criterion of the MEMS element.")
+
+
+def page_acquisition():
     sb = st.sidebar
-    sb.markdown("### Machine")
-    rpm = sb.slider("Speed [rpm]", 600, 3600, 1800, 30)
-    unb = sb.slider("Unbalance, 1× velocity [mm/s rms]", 0.0, 8.0, 0.5, 0.1)
-    loose = sb.slider("Machine looseness (0 = none)", 0.0, 1.0, 0.0, 0.05)
-    blades = sb.slider("Fan blades", 3, 11, 7)
-    sb.markdown("### Mount")
-    mount = sb.selectbox("Mount type", list(sg.MOUNT_PRESETS), index=0)
-    tilt = sb.slider("Mount tilt [°]", -20.0, 20.0, 0.0, 0.5)
-    sb.markdown("### ADXL345 settings")
-    odr = sb.select_slider("Output data rate [Hz]", [100, 200, 400, 800, 1600, 3200], value=3200)
-    rng_g = sb.select_slider("Range [±g]", [2, 4, 8, 16], value=8)
-    nfft = sb.select_slider("FFT length N", [512, 1024, 2048, 4096, 8192], value=4096)
-    avg = sb.slider("FFT averages", 1, 8, 4)
+    sb.markdown("#### 1 · Machine")
+    with sb.expander("Operating point", expanded=True):
+        rpm = st.slider("Speed [rpm]", 600, 3600, 1800, 30)
+        unb = st.slider("Unbalance, 1× velocity [mm/s rms]", 0.0, 8.0, 0.5, 0.1)
+        loose = st.slider("Machine looseness (0 = none)", 0.0, 1.0, 0.0, 0.05)
+        blades = st.slider("Fan blades", 3, 11, 7)
+    sb.markdown("#### 2 · Mount")
+    with sb.expander("Mounting", expanded=True):
+        mount = st.selectbox("Mount type", list(sg.MOUNT_PRESETS), index=0)
+        tilt = st.slider("Mount tilt [°]", -20.0, 20.0, 0.0, 0.5)
+    sb.markdown("#### 3 · ADXL345 + ESP32")
+    with sb.expander("Acquisition settings", expanded=True):
+        odr = st.select_slider("Output data rate [Hz]", [100, 200, 400, 800, 1600, 3200], value=3200)
+        rng_g = st.select_slider("Range [±g]", [2, 4, 8, 16], value=8)
+        nfft = st.select_slider("FFT length N", [512, 1024, 2048, 4096, 8192], value=4096)
+        avg = st.slider("FFT averages", 1, 8, 4)
 
+    ui.banner(KICKER, "Acquisition Lab", "From the machine through the mount and the ADXL345 to the spectrum, the 1× "
+              "amplitude and the ISO 10816 severity zone.")
+    ui.problem("<b>Measurement problem.</b> The ADXL345 is noisy (≈ 16.5 mg rms at 3200 Hz) while the ISO Class I “good” "
+               "boundary at 24.7 Hz is only 11 mg. Broadband RMS cannot resolve it; one line of a 4096-point FFT can. "
+               "The mount decides what reaches the sensor above a few hundred hertz.")
     ms = sg.MachineState(rpm=rpm, unbalance_mm_s=unb, looseness=loose, blades=blades)
     ss = sg.SensorState(odr=odr, range_g=rng_g, mount=mount, tilt_deg=tilt)
-    dur = max(nfft * avg / odr, 1.0)
-    d = sg.acquire(ms, ss, duration_s=dur, seed=11)
-    sp = sg.spectrum(d["acc"][0], d["fs"], nfft, avg)
+    avg_eff = int(max(1, min(avg, (60 * odr) // nfft)))      # keep the simulated record ≤ ~60 s
+    d = sg.acquire(ms, ss, duration_s=max(nfft * avg_eff / odr, 1.0), seed=11)
+    sp = sg.spectrum(d["acc"][0], d["fs"], nfft, avg_eff)
     f1 = rpm / 60
-    f_pk, a_pk = sg.peak_near(sp, f1)
+    _, a_pk = sg.peak_near(sp, f1)
     v = sg.velocity_rms_mm_s(sp, 10, min(1000, odr / 2))
     lod = sg.line_detection_limit_mg(odr, sp["nfft"])
     clipped = np.mean(np.abs(d["acc"]) >= 0.98 * rng_g) * 100
-
-    c = st.columns(5)
-    c[0].metric("1× frequency", f"{f1:.1f} Hz")
-    c[1].metric("1× amplitude (x)", f"{a_pk*1e3:.2f} mg rms")
-    c[2].metric("Velocity rms 10–1000 Hz", f"{v:.2f} mm/s", sg.iso_zone(v), delta_color="off")
-    c[3].metric("Line detection limit 3σ", f"{lod:.2f} mg", f"Δf = {sp['df']:.2f} Hz", delta_color="off")
-    c[4].metric("Samples clipped", f"{clipped:.1f} %")
-    fm, zm, _, note = sg.MOUNT_PRESETS[mount]
-    st.caption(f"Mount: {mount} — mounted resonance {fm:.0f} Hz, ζ = {zm} ({note}). "
-               f"ADXL345 noise at {odr} Hz: {sg.adxl_noise_g(odr)[0]*1e3:.1f} mg rms (x, y). Bandwidth = ODR/2 = {odr/2:.0f} Hz.")
-
-    t1, t2, t3 = st.tabs(["Spectrum", "Time signal", "Mount transfer"])
+    zone = sg.iso_zone(v)
+    ui.cards([
+        dict(label="1× frequency", value=f"{f1:.1f}", unit="Hz", meta=f"{rpm} rpm"),
+        dict(label="1× amplitude (x)", value=f"{a_pk*1e3:.2f}", unit="mg rms", meta="power sum around the peak",
+             state="ok" if a_pk * 1e3 > lod else "warn"),
+        dict(label="Velocity rms 10–1000 Hz", value=f"{v:.2f}", unit="mm/s", meta="ISO 10816-1 zone " + zone,
+             state="ok" if v <= 0.71 else ("warn" if v <= 4.5 else "bad")),
+        dict(label="Line detection limit 3σ", value=f"{lod:.2f}", unit="mg", meta=f"Δf = {sp['df']:.2f} Hz · {sp['averages']} avg"),
+        dict(label="Sensor noise (x, y)", value=f"{sg.adxl_noise_g(odr)[0]*1e3:.1f}", unit="mg rms", meta=f"bandwidth {odr/2:.0f} Hz"),
+        dict(label="Samples clipped", value=f"{clipped:.1f}", unit="%", meta=f"range ±{rng_g} g",
+             state="ok" if clipped == 0 else "bad"),
+    ])
+    t1, t2, t3 = st.tabs(["Spectrum", "Time signal & gravity", "Mount transfer"])
     with t1:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(x=sp["f"][1:], y=sp["amp"][1:] * 1e3, line=dict(color=RED, width=1.3), name="x axis, mg rms per line"))
+        fig.add_trace(go.Scatter(x=sp["f"][1:], y=sp["amp"][1:] * 1e3, line=dict(color=RED, width=1.3), name="x axis (mg rms per line)"))
         fig.add_hline(y=lod, line_dash="dot", line_color=GREY, annotation_text="3σ line detection limit")
         fig.add_vline(x=f1, line_dash="dash", line_color=GREEN, annotation_text="1×")
         fig.add_vline(x=blades * f1, line_dash="dash", line_color=BLUE, annotation_text="blade pass")
@@ -332,158 +460,237 @@ def page_mount():
             fig.add_vrect(x0=600, x1=min(1500, odr / 2), fillcolor="rgba(178,106,0,0.12)", line_width=0, annotation_text="mount band")
         fig.update_xaxes(type="log", title="Frequency (Hz)", range=[np.log10(5), np.log10(odr / 2)])
         fig.update_yaxes(type="log", title="Amplitude (mg rms)")
-        st.plotly_chart(style(fig, 420))
+        ui.chart(fig, 440, "Averaged Hann spectrum of the x axis")
+        ui.read("peaks above the dotted line are resolvable. Unbalance raises the 1× line; machine looseness adds harmonics "
+                "and broadband impacts; a loose mount lifts the mount band.")
     with t2:
         n = min(int(0.25 * odr), d["acc"].shape[1])
         fig = go.Figure()
-        for i, (nm, col) in enumerate(zip("xyz", [RED, BLUE, GREY])):
-            fig.add_trace(go.Scatter(x=d["t"][:n] * 1e3, y=d["acc"][i, :n], line=dict(color=col, width=1), name=nm))
+        for i, (nm, col) in enumerate(zip("xyz", [RED, BLUE, "#222"])):
+            fig.add_trace(go.Scatter(x=d["t"][:n] * 1e3, y=d["acc"][i, :n], line=dict(color=col, width=1), name=f"{nm} axis"))
         fig.update_xaxes(title="Time (ms)")
         fig.update_yaxes(title="Acceleration (g)")
-        st.plotly_chart(style(fig, 380))
+        ui.chart(fig, 400, "ADXL345 samples (first 250 ms)")
         gm = d["acc"].mean(axis=1)
-        st.write(f"Mean gravity vector: x = {gm[0]*1e3:.1f} mg, y = {gm[1]*1e3:.1f} mg, z = {gm[2]*1e3:.1f} mg → "
-                 f"|g| = {np.linalg.norm(gm):.4f} g, tilt = {np.degrees(np.arccos(gm[2]/np.linalg.norm(gm))):.2f}°")
+        gn = np.linalg.norm(gm)
+        ui.cards([
+            dict(label="|g| measured", value=f"{gn:.4f}", unit="g", meta="gravity = free reference"),
+            dict(label="Tilt from vertical", value=f"{np.degrees(np.arccos(gm[2]/gn)):.2f}", unit="°", meta="mount-check input"),
+        ])
     with t3:
         fr = np.logspace(1, 4.3, 400)
         fig = go.Figure()
         for name, (fmm, zmm, _, _) in sg.MOUNT_PRESETS.items():
             fig.add_trace(go.Scatter(x=fr, y=np.abs(sg.mount_transmissibility(fr, fmm, zmm)), name=name,
-                                     line=dict(width=3 if name == mount else 1)))
+                                     line=dict(width=3.5 if name == mount else 1.2)))
         fig.add_vrect(x0=600, x1=1500, fillcolor="rgba(178,106,0,0.12)", line_width=0, annotation_text="mount band")
-        fig.add_vline(x=odr / 2, line_dash="dot", annotation_text="ODR/2")
+        fig.add_vline(x=odr / 2, line_dash="dot", line_color="black", annotation_text="ODR/2")
         fig.update_xaxes(type="log", title="Frequency (Hz)")
         fig.update_yaxes(type="log", title="|Transmissibility| (sensor / machine)")
-        st.plotly_chart(style(fig, 420))
-        st.caption("Mounted resonances are assumed, illustrative values; they will be measured on the rig in Milestone 4.")
+        ui.chart(fig, 440, "What the mount passes to the sensor")
+        fm, zm, _, note = sg.MOUNT_PRESETS[mount]
+        ui.read(f"selected: {mount} — mounted resonance {fm:.0f} Hz, ζ = {zm} ({note}). A softer mount moves its resonance "
+                "into the measurement band; values are illustrative and are measured on the rig in Milestone 4.")
+    ui.footer()
 
 
 @st.cache_resource(show_spinner="Simulating windows and training the classifier …")
 def trained(window, severity, per_class):
     X, y = hl.make_dataset(window=window, per_class=per_class, severity=severity)
-    m = hl.train_models(X, y)
-    return m
+    return hl.train_models(X, y)
 
 
 def page_health():
-    st.header("4 · Sensor-health lab")
-    st.caption("Every class is simulated with the signal model of page 3, cut into windows and learned by a random forest; "
-               "an Isolation Forest is trained on healthy windows only.")
     sb = st.sidebar
-    sb.markdown("### Health-layer settings")
-    window = sb.select_slider("Window length [samples]", [32, 64, 128, 256, 512], value=256)
-    sev = sb.slider("Fault severity", 0.3, 2.0, 1.0, 0.1)
-    per = sb.slider("Windows per class", 40, 300, 120, 20)
-    k_of_n = sb.slider("Persistence: k of 12 windows", 1, 12, 7)
+    sb.markdown("#### 1 · Data")
+    with sb.expander("Simulated training data", expanded=True):
+        window = st.select_slider("Window length [samples]", [32, 64, 128, 256, 512], value=256)
+        sev = st.slider("Fault severity", 0.3, 2.0, 1.0, 0.1)
+        per = st.slider("Windows per class", 40, 300, 120, 20)
+    sb.markdown("#### 2 · Decision")
+    with sb.expander("Gating", expanded=True):
+        k_of_n = st.slider("Persistence: k of 12 windows", 1, 12, 7)
+
+    ui.banner(KICKER, "Sensor-Health Lab", "Inject machine and sensor faults, train the classifier and see whether the "
+              "node blocks false machine alarms.")
+    ui.problem("<b>Decision problem.</b> Eleven conditions — healthy, two machine faults and eight sensor/mount faults — are "
+               "simulated through the full acquisition chain and cut into windows. A random forest names the condition, an "
+               "Isolation Forest trained on healthy data flags anything unusual, and a persistence filter gates the alarm: "
+               "a sensor/mount fault raises <i>check sensor</i> instead of a machine alarm.")
     m = trained(window, sev, per)
     cm = hl.confusion(m["yte"], m["yp"])
     acc = np.trace(cm) / cm.sum()
     healthy = m["yte"] == 0
-    c = st.columns(4)
-    c[0].metric("Accuracy (11 classes)", f"{acc*100:.1f} %")
-    c[1].metric("Decision accuracy (healthy / machine / sensor)", f"{hl.group_accuracy(m['yte'], m['yp'])*100:.1f} %")
-    c[2].metric("Isolation Forest: faults flagged", f"{m['flag'][~healthy].mean()*100:.0f} %")
-    c[3].metric("Isolation Forest: false alarms", f"{m['flag'][healthy].mean()*100:.1f} %")
-    t1, t2, t3 = st.tabs(["Confusion matrix", "Feature importance", "Gated decision on a demo stream"])
+    ga = hl.group_accuracy(m["yte"], m["yp"])
+    ui.cards([
+        dict(label="Accuracy, 11 classes", value=f"{acc*100:.1f}", unit="%", meta="hold-out windows (30 %)"),
+        dict(label="Decision accuracy", value=f"{ga*100:.1f}", unit="%", meta="healthy / machine / sensor"),
+        dict(label="Isolation Forest — caught", value=f"{m['flag'][~healthy].mean()*100:.0f}", unit="%", meta="faulty windows flagged"),
+        dict(label="Isolation Forest — false alarms", value=f"{m['flag'][healthy].mean()*100:.1f}", unit="%", meta="healthy windows flagged"),
+        dict(label="Window", value=f"{window}", unit="samples", meta=f"{window/3200*1e3:.0f} ms at 3200 Hz"),
+    ])
+    t1, t2, t3, t4 = st.tabs(["Confusion matrix", "Feature importance", "Gated decision on a demo stream", "Fault classes"])
     with t1:
         share = cm / cm.sum(1, keepdims=True)
         fig = go.Figure(go.Heatmap(z=share, x=hl.CLASSES, y=hl.CLASSES, colorscale="Reds", zmin=0, zmax=1,
                                    text=cm, texttemplate="%{text}", colorbar=dict(title="row share")))
         fig.update_yaxes(autorange="reversed", title="True condition")
-        fig.update_xaxes(title="Predicted condition")
-        st.plotly_chart(style(fig, 520))
-        rec = pd.DataFrame({"condition": hl.CLASSES, "group": [hl.GROUP[c] for c in hl.CLASSES],
-                            "recall %": np.round(np.diag(cm) / cm.sum(1) * 100, 1)})
+        fig.update_xaxes(title="Predicted condition", tickangle=-35)
+        ui.chart(fig, 560, "Confusion matrix (hold-out windows)")
+        rec = pd.DataFrame({"Condition": hl.CLASSES, "Group": [hl.GROUP[c] for c in hl.CLASSES],
+                            "Recall (%)": np.round(np.diag(cm) / cm.sum(1) * 100, 1)})
         st.dataframe(rec, hide_index=True)
+        ui.read("rows are the true condition, columns the prediction; a strong diagonal means correct answers. Errors inside the "
+                "same group (e.g. two sensor faults) do not change the alarm decision.")
     with t2:
         imp = m["rf"].feature_importances_
         order = np.argsort(imp)
         fig = go.Figure(go.Bar(x=imp[order], y=np.array(hl.FEATURES)[order], orientation="h", marker_color=RED))
         fig.update_xaxes(title="Random-forest importance")
-        st.plotly_chart(style(fig, 440))
-        st.caption("g_norm_err and tilt_deg use gravity as a built-in reference: a gain loss shrinks |g|, a moved mount rotates it.")
+        ui.chart(fig, 460, "Which window features separate the conditions?")
+        ui.read("g_norm_err and tilt_deg use gravity as a built-in reference: a gain loss shrinks |g|, a moved mount rotates it. "
+                "kurtosis and spike_score detect impacts and spikes; flat_frac a stuck output; clip_frac saturation.")
     with t3:
         demo = hl.demo_stream(m, window=window, severity=sev)
-        demo["gated"] = hl.persistence(demo["groups_raw"], k=k_of_n, n=12)
+        gated = hl.persistence(demo["groups_raw"], k=k_of_n, n=12)
         n = len(demo["true"])
         gcode = {"healthy": 0, "machine fault": 1, "sensor / mount fault": 2}
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.6, 0.4], vertical_spacing=0.06)
-        tt = np.arange(len(demo["signal"])) / 3200 * 1e3
-        fig.add_trace(go.Scatter(x=tt, y=demo["signal"], line=dict(color=GREY, width=0.8), name="x-axis signal"), 1, 1)
-        tw = (np.arange(n) + 0.5) * window / 3200 * 1e3
-        fig.add_trace(go.Scatter(x=tw, y=[gcode[hl.GROUP[c]] for c in demo["true"]], mode="lines", line=dict(color=GREEN, width=3, shape="hv"), name="true"), 2, 1)
-        fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in demo["groups_raw"]], mode="markers", marker=dict(color=AMBER, size=4), name="per window"), 2, 1)
-        fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in demo["gated"]], mode="lines", line=dict(color=RED, width=2, shape="hv"), name=f"gated ({k_of_n}/12)"), 2, 1)
-        fig.update_yaxes(tickvals=[0, 1, 2], ticktext=["healthy", "machine", "sensor/mount"], row=2, col=1)
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.58, 0.42], vertical_spacing=0.06)
+        tt = np.arange(len(demo["signal"])) / 3200
+        fig.add_trace(go.Scatter(x=tt, y=demo["signal"], line=dict(color=GREY, width=0.7), name="x-axis signal"), 1, 1)
+        tw = (np.arange(n) + 0.5) * window / 3200
+        fig.add_trace(go.Scatter(x=tw, y=[gcode[hl.GROUP[c]] for c in demo["true"]], mode="lines",
+                                 line=dict(color=GREEN, width=4, shape="hv"), name="true condition"), 2, 1)
+        fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in demo["groups_raw"]], mode="markers",
+                                 marker=dict(color=AMBER, size=4), name="per-window decision"), 2, 1)
+        fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in gated], mode="lines",
+                                 line=dict(color=RED, width=2.5, shape="hv"), name=f"gated output ({k_of_n} of 12)"), 2, 1)
+        fig.update_yaxes(tickvals=[0, 1, 2], ticktext=["healthy", "machine fault", "check sensor"], row=2, col=1, range=[-0.4, 2.4])
         fig.update_yaxes(title_text="g", row=1, col=1)
-        fig.update_xaxes(title_text="Time (ms)", row=2, col=1)
-        st.plotly_chart(style(fig, 520))
+        fig.update_xaxes(title_text="Time (s)", row=2, col=1)
+        ui.chart(fig, 540, "Node output on a demo sequence")
         true_g = np.array([hl.GROUP[c] for c in demo["true"]])
-        st.write(f"Per-window decision agreement: **{np.mean(demo['groups_raw'] == true_g)*100:.1f} %** · "
-                 f"after persistence filter: **{np.mean(demo['gated'] == true_g)*100:.1f} %** "
-                 f"(sequence: {' → '.join(dict.fromkeys(demo['true']))}).")
+        ui.cards([
+            dict(label="Per-window agreement", value=f"{np.mean(demo['groups_raw'] == true_g)*100:.1f}", unit="%"),
+            dict(label="Gated agreement", value=f"{np.mean(gated == true_g)*100:.1f}", unit="%", meta="after persistence filter"),
+        ])
+        st.caption("Sequence: " + " → ".join(dict.fromkeys(demo["true"])))
+    with t4:
+        desc = pd.DataFrame([
+            ["healthy", "healthy", "small natural unbalance, rigid mount"],
+            ["unbalance", "machine fault", "1× velocity raised by 1.5 mm/s × severity"],
+            ["looseness", "machine fault", "1×–8× harmonics and once-per-revolution impacts"],
+            ["drift", "sensor / mount", "0-g offset step and ramp"],
+            ["gain loss", "sensor / mount", "sensitivity reduced by 15 % × severity"],
+            ["noise increase", "sensor / mount", "noise floor raised by 150 % × severity"],
+            ["spikes", "sensor / mount", "outliers of 0.5–2.5 g"],
+            ["stuck", "sensor / mount", "output frozen"],
+            ["saturation", "sensor / mount", "±2 g range with strong vibration and 1 g gravity"],
+            ["loose mount", "sensor / mount", "mount resonance 700 Hz, rattle impacts, small tilt"],
+            ["tilted mount", "sensor / mount", "sensor rotated by 2–6° × severity"],
+        ], columns=["Condition", "Group", "How it is simulated"])
+        st.dataframe(desc, hide_index=True)
+    ui.footer()
 
 
 def page_selftest():
-    st.header("5 · Self-test (A2) and temperature drift (A4)")
     sb = st.sidebar
-    sb.markdown("### Self-test")
-    vs = sb.slider("Supply voltage Vs [V]", 2.0, 3.6, 3.3, 0.1)
-    loss = sb.slider("Gain loss of the sensing element [%]", 0, 60, 0)
-    tol = sb.slider("Tolerance vs. commissioning baseline [±%]", 2, 30, 10)
-    sb.markdown("### Temperature")
-    tco = sb.slider("0-g offset drift [mg/K]", 0.0, 2.0, 0.4, 0.05)
-    t_lo, t_hi = sb.slider("Plant temperature range [°C]", -10, 90, (10, 70))
-    comp = sb.checkbox("Temperature-compensate offset", value=True)
+    sb.markdown("#### 1 · Self-test")
+    with sb.expander("Electrostatic self-test", expanded=True):
+        vs = st.slider("Supply voltage Vs [V]", 2.0, 3.6, 3.3, 0.1)
+        loss = st.slider("Gain loss of the sensing element [%]", 0, 60, 0)
+        tol = st.slider("Tolerance vs. commissioning baseline [±%]", 2, 30, 10)
+    sb.markdown("#### 2 · Temperature")
+    with sb.expander("Drift", expanded=True):
+        tco = st.slider("0-g offset drift [mg/K]", 0.0, 2.0, 0.4, 0.05)
+        t_lo, t_hi = st.slider("Plant temperature range [°C]", -10, 90, (10, 70))
+        comp = st.checkbox("Temperature-compensate the offset", value=True)
 
+    ui.banner(KICKER, "Self-Test & Drift", "Check A2 verifies the sensing element electrostatically; check A4 tracks the "
+              "offset that temperature would otherwise turn into a false tilt.")
     lim = sg.self_test_limits_g(vs)
     rng = np.random.default_rng(5)
-    base = {"x": np.mean(lim["x"]), "y": np.mean(lim["y"]), "z": np.mean(lim["z"])}
-    st.subheader("Electrostatic self-test")
-    rows = []
+    base = {ax: float(np.mean(lim[ax])) for ax in "xyz"}
+    results = []
     for ax in "xyz":
         meas = base[ax] * (1 - loss / 100) + rng.normal(0, 0.41e-3)
-        inside = lim[ax][0] <= meas <= lim[ax][1]
         dev = (meas / base[ax] - 1) * 100
-        rows.append({"axis": ax, "datasheet limits [g]": f"{lim[ax][0]:.2f} … {lim[ax][1]:.2f}",
-                     "baseline Δ [g]": f"{base[ax]:.3f}", "measured Δ [g]": f"{meas:.3f}",
-                     "deviation [%]": f"{dev:+.1f}", "result": "✅ pass" if (inside and abs(dev) <= tol) else "❌ fail"})
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
-    st.caption(f"Limits at 2.5 V scaled to Vs = {vs:.1f} V with the datasheet supply factors. The self-test runs at ±16 g "
-               f"(Z can reach {lim['z'][1]:.1f} g + 1 g gravity), 100 samples per state at 100 Hz → σ(Δ) ≈ 0.41 mg.")
+        ok = (lim[ax][0] <= meas <= lim[ax][1]) and abs(dev) <= tol
+        results.append((ax, meas, dev, ok))
+    ui.cards([dict(label=f"Self-test Δ{ax}", value=f"{meas:.3f}", unit="g", meta=f"{dev:+.1f} % vs. baseline · {'pass' if ok else 'fail'}",
+                   state="ok" if ok else "bad") for ax, meas, dev, ok in results])
+    st.markdown("#### Electrostatic self-test (A2)")
+    tbl = pd.DataFrame([[ax, f"{lim[ax][0]:.2f} … {lim[ax][1]:.2f}", f"{base[ax]:.3f}", f"{meas:.3f}", f"{dev:+.1f}", "pass" if ok else "fail"]
+                        for ax, meas, dev, ok in results],
+                       columns=["Axis", "Datasheet limits at Vs [g]", "Baseline Δ [g]", "Measured Δ [g]", "Deviation [%]", "Result"])
+    st.dataframe(tbl, hide_index=True)
     losses = np.arange(0, 61)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=losses, y=base["z"] * (1 - losses / 100), line=dict(color=RED, width=3), name="measured Δz"))
-    fig.add_hrect(y0=base["z"] * (1 - tol / 100), y1=base["z"] * (1 + tol / 100), fillcolor="rgba(46,125,50,0.15)", line_width=0,
-                  annotation_text=f"±{tol} % of baseline")
-    fig.add_hline(y=lim["z"][0], line_dash="dot", annotation_text="datasheet minimum")
+    fig.add_hrect(y0=base["z"] * (1 - tol / 100), y1=base["z"] * (1 + tol / 100), fillcolor="rgba(46,125,50,0.13)", line_width=0,
+                  annotation_text=f"pass band ±{tol} %")
+    fig.add_trace(go.Scatter(x=losses, y=base["z"] * (1 - losses / 100), line=dict(color=RED, width=3), name="Δz vs. gain loss"))
+    fig.add_hline(y=lim["z"][0], line_dash="dot", line_color="black", annotation_text="datasheet minimum")
     fig.add_vline(x=loss, line_dash="dash", line_color=GREY)
-    fig.update_xaxes(title="Gain loss (%)")
+    fig.update_xaxes(title="Gain loss of the sensing element (%)")
     fig.update_yaxes(title="Self-test output change, z (g)")
-    st.plotly_chart(style(fig, 340))
-
-    st.subheader("Temperature drift: why the tilt check needs compensation")
+    ui.chart(fig, 360, "A gain loss leaves the pass band long before it leaves the datasheet limits")
+    ui.read(f"limits at 2.5 V are scaled to {vs:.1f} V with the datasheet supply factors. Z can reach {lim['z'][1]:.1f} g plus 1 g of "
+            "gravity, so the test runs in the ±16 g range; 100 samples per state at 100 Hz give σ(Δ) ≈ 0.41 mg.")
+    st.markdown("#### Temperature drift (A4) and the tilt check")
     T = np.linspace(t_lo, t_hi, 60)
     off = tco * (T - 25)
-    resid = off - tco * (T - 25) + rng.normal(0, 1.0, len(T)) if comp else off
+    resid = (rng.normal(0, 1.0, len(T))) if comp else off
     tilt = np.degrees(np.arctan(np.abs(resid) * 1e-3))
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(go.Scatter(x=T, y=resid, line=dict(color=RED, width=3), name="x-axis offset (mg)"), secondary_y=False)
-    fig.add_trace(go.Scatter(x=T, y=tilt, line=dict(color=BLUE, dash="dash"), name="apparent tilt (°)"), secondary_y=True)
+    fig.add_trace(go.Scatter(x=T, y=tilt, line=dict(color=BLUE, dash="dash", width=2.5), name="apparent tilt (°)"), secondary_y=True)
     fig.add_trace(go.Scatter(x=[T[0], T[-1]], y=[2, 2], mode="lines", line=dict(color=AMBER, dash="dot"), name="tilt threshold 2°"), secondary_y=True)
     fig.update_xaxes(title="Temperature (°C)")
     fig.update_yaxes(title_text="Offset (mg)", secondary_y=False)
-    fig.update_yaxes(title_text="Apparent tilt (°)", secondary_y=True)
-    st.plotly_chart(style(fig, 360))
-    st.write(f"Worst case over {t_lo}–{t_hi} °C: offset **{np.max(np.abs(resid)):.1f} mg**, apparent tilt **{np.max(tilt):.2f}°** "
-             f"({'compensated' if comp else 'not compensated'}).")
+    fig.update_yaxes(title_text="Apparent tilt (°)", secondary_y=True, showgrid=False)
+    ui.chart(fig, 380, "Offset drift and the tilt it would fake")
+    ui.cards([dict(label="Worst-case offset", value=f"{np.max(np.abs(resid)):.1f}", unit="mg",
+                   meta="compensated" if comp else "not compensated"),
+              dict(label="Worst-case apparent tilt", value=f"{np.max(tilt):.2f}", unit="°",
+                   state="ok" if np.max(tilt) < 2 else "bad", meta="threshold 2°")])
+    ui.footer()
 
 
-PAGES = {"Home": page_home, "1 · Sensor design": page_design, "2 · Parameter study": page_sweeps,
-         "3 · Mount & acquisition": page_mount, "4 · Sensor-health lab": page_health, "5 · Self-test & drift": page_selftest}
-st.sidebar.markdown(f"**{TITLE}**")
-choice = st.sidebar.radio("Page", list(PAGES), key="page")
+def page_theory():
+    ui.banner(KICKER, "Theory & References", "Equations behind every page, standards and datasheet values used, and sources.")
+    st.markdown("#### Sensing element")
+    st.latex(r"m\,a = k\,x\Big(1+\beta\,\frac{x^2}{d_0^2}\Big)\quad\Rightarrow\quad S \approx \frac{G\,V_b\,m\,g}{k\,d_0}"
+             r"\;\propto\;\frac{1}{\omega_0^2}\qquad\Rightarrow\qquad S\cdot f_0^2 = \text{const.}")
+    st.latex(r"\sigma_V=\sqrt{(e_nG)^2+(a_{n,Brown}S_V)^2}\,\sqrt{B},\qquad LOD = 3\,\sigma_V/S")
+    st.markdown("#### Acquisition")
+    st.latex(r"\sigma_{ADXL345}(ODR)=0.75\,\mathrm{LSB}\sqrt{ODR/100\,\mathrm{Hz}}\times3.9\,\mathrm{mg/LSB},\qquad"
+             r"\sigma_{line}=\sigma\sqrt{\frac{ENBW}{ODR/2}},\; ENBW_{Hann}=1.5\,\frac{ODR}{N}")
+    st.latex(r"T_{mount}(f)=\frac{1+j2\zeta_m r}{1-r^2+j2\zeta_m r},\; r=f/f_m;\qquad a_{rms}=2\pi f\,v_{rms}")
+    zones = pd.DataFrame([["A — good", "≤ 0.71"], ["B — satisfactory", "0.71 – 1.8"], ["C — unsatisfactory", "1.8 – 4.5"], ["D — unacceptable", "> 4.5"]],
+                         columns=["ISO 10816-1 Class I zone", "Velocity rms 10–1000 Hz [mm/s]"])
+    st.dataframe(zones, hide_index=True)
+    st.markdown("#### References")
+    st.markdown("""
+1. ARAtronics Research Center, *Sensor Lab Studio*, v2026-09-21, GUC — reference tool used for validation.
+2. Analog Devices, *ADXL345 3-axis digital accelerometer*, datasheet Rev. G; *AN-1077 ADXL345 quick start guide*.
+3. ISO 10816-1:1995 Annex B / ISO 20816-1:2016, *Mechanical vibration — evaluation of machine vibration*.
+4. R. B. Randall, *Vibration-based Condition Monitoring*, Wiley, 2011.
+5. D. A. Corelli, *How sensor mounting affects measurements*, PCB Piezotronics WPL_68.
+6. G. Heinzel, A. Rüdiger, R. Schilling, *Spectrum and spectral density estimation by the DFT*, MPI, 2002.
+7. G. Jombo, E. Zhang, N. Lu, *Sensor fault detection and diagnosis: methods and challenges*, IFAC SAFEPROCESS 2024.
+""")
+    ui.footer()
+
+
+# ======================================================================================== NAVIGATION
+PG_HOME = st.Page(page_home, title="Home", icon=":material/home:", default=True)
+PG_SENSOR = st.Page(page_sensor, title="Sensor Lab", icon=":material/sensors:", url_path="sensor_lab")
+PG_ACQ = st.Page(page_acquisition, title="Acquisition Lab", icon=":material/graphic_eq:", url_path="acquisition_lab")
+PG_HEALTH = st.Page(page_health, title="Sensor-Health Lab", icon=":material/health_and_safety:", url_path="health_lab")
+PG_SELF = st.Page(page_selftest, title="Self-Test & Drift", icon=":material/thermostat:", url_path="self_test")
+PG_THEORY = st.Page(page_theory, title="Theory & References", icon=":material/menu_book:", url_path="theory")
+
+nav = st.navigation([PG_HOME, PG_SENSOR, PG_ACQ, PG_HEALTH, PG_SELF, PG_THEORY])
+st.sidebar.toggle("Student mode (show explanations)", key="student_mode")
 st.sidebar.divider()
-PAGES[choice]()
-st.sidebar.divider()
-st.sidebar.caption(TEAM)
+nav.run()

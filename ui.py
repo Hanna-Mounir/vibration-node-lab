@@ -1,0 +1,101 @@
+"""Shared look-and-feel for the Vibration Node Lab (modelled on the course's Sensor Lab Studio)."""
+import html
+import streamlit as st
+import plotly.graph_objects as go
+
+RED, DARK, BLUE, GREEN, AMBER, GREY = "#9B1C1C", "#6E1212", "#2B5C8A", "#2E7D32", "#B26A00", "#5A5A5A"
+SERIF = "Georgia, 'Times New Roman', serif"
+
+CSS = f"""
+<style>
+h1, h2, h3, h4 {{ font-family: {SERIF}; color: {DARK}; letter-spacing: -0.01em; }}
+[data-testid="stSidebar"] h3, [data-testid="stSidebar"] h4 {{ color: {DARK}; font-family: {SERIF}; }}
+.vn-banner {{ background: linear-gradient(120deg, #5E0E0E 0%, {RED} 70%, #B23A3A 100%); color: #fff;
+  border-radius: 6px; padding: 26px 30px 22px; margin: 0 0 18px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }}
+.vn-banner .kicker {{ font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }}
+.vn-banner .title {{ font-family: {SERIF}; font-size: 2.05rem; font-weight: 700; line-height: 1.15; margin: 6px 0 8px; }}
+.vn-banner .sub {{ font-size: 1.0rem; opacity: .93; max-width: 60rem; line-height: 1.5; }}
+.vn-problem {{ background: #F4F1F1; border-left: 5px solid {RED}; padding: 12px 16px; border-radius: 3px;
+  margin: 0 0 18px; line-height: 1.55; color: #222; }}
+.vn-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 4px 0 16px; }}
+.vn-card {{ background: #fff; border: 1px solid #E4E0E0; border-top: 4px solid {RED}; border-radius: 6px;
+  padding: 12px 14px 10px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }}
+.vn-card .lab {{ font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; color: #555; font-weight: 600; }}
+.vn-card .val {{ font-family: {SERIF}; font-size: 2.0rem; color: {RED}; font-weight: 700; line-height: 1.1; margin-top: 6px; }}
+.vn-card .val small {{ font-size: .95rem; color: #333; font-weight: 600; margin-left: 4px; }}
+.vn-card .meta {{ font-size: .82rem; color: #444; margin-top: 4px; }}
+.vn-card .hint {{ font-size: .76rem; color: #666; font-style: italic; border-top: 1px dashed #ddd; margin-top: 6px; padding-top: 5px; }}
+.vn-card.ok {{ border-top-color: {GREEN}; }} .vn-card.warn {{ border-top-color: {AMBER}; }} .vn-card.bad {{ border-top-color: #C62828; }}
+.vn-read {{ background: #F7F7F7; border-left: 4px solid #333; padding: 9px 14px; font-size: .9rem; color: #333;
+  border-radius: 3px; margin: 6px 0 14px; line-height: 1.5; }}
+.vn-step {{ background: #fff; border: 1px solid #E4E0E0; border-radius: 6px; padding: 14px 16px; height: 100%; }}
+.vn-step .n {{ font-family: {SERIF}; color: {RED}; font-size: 1.15rem; font-weight: 700; }}
+.vn-step p {{ font-size: .88rem; color: #444; margin: 6px 0 0; line-height: 1.45; }}
+.vn-team {{ border: 1px solid #E4E0E0; border-radius: 6px; padding: 12px 16px; background: #FBFAFA; font-size: .92rem; color: #333; }}
+.vn-team b {{ font-family: {SERIF}; color: {DARK}; }}
+.vn-pill {{ display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: .78rem; font-weight: 600; }}
+.vn-pill.ok {{ background: #E6F2E7; color: {GREEN}; }} .vn-pill.bad {{ background: #FBE7E7; color: #B71C1C; }}
+.vn-foot {{ color: #777; font-size: .78rem; margin-top: 26px; border-top: 1px solid #eee; padding-top: 8px; }}
+div[data-testid="stMetricValue"] {{ font-family: {SERIF}; color: {RED}; }}
+</style>
+"""
+
+
+def setup():
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def banner(kicker: str, title: str, sub: str):
+    st.markdown(f'<div class="vn-banner"><div class="kicker">{html.escape(kicker)}</div>'
+                f'<div class="title">{html.escape(title)}</div><div class="sub">{sub}</div></div>',
+                unsafe_allow_html=True)
+
+
+def problem(text: str):
+    st.markdown(f'<div class="vn-problem">{text}</div>', unsafe_allow_html=True)
+
+
+def cards(items):
+    """items: list of dicts {label, value, unit, meta, hint, state}"""
+    out = ['<div class="vn-grid">']
+    for it in items:
+        cls = "vn-card " + it.get("state", "")
+        out.append(f'<div class="{cls}"><div class="lab">{html.escape(it["label"])}</div>'
+                   f'<div class="val">{it["value"]}<small>{html.escape(it.get("unit", ""))}</small></div>'
+                   + (f'<div class="meta">{it["meta"]}</div>' if it.get("meta") else "")
+                   + (f'<div class="hint">{it["hint"]}</div>' if it.get("hint") and explain() else "")
+                   + '</div>')
+    out.append("</div>")
+    st.markdown("".join(out), unsafe_allow_html=True)
+
+
+def explain() -> bool:
+    return bool(st.session_state.get("student_mode", True))
+
+
+def read(text: str):
+    if explain():
+        st.markdown(f'<div class="vn-read"><b>How to read this:</b> {text}</div>', unsafe_allow_html=True)
+
+
+def pill(ok: bool, yes="met", no="not met"):
+    return f'<span class="vn-pill {"ok" if ok else "bad"}">{yes if ok else no}</span>'
+
+
+def footer():
+    st.markdown('<div class="vn-foot">Vibration Node Lab · Sensing Technology Design Project, GUC · '
+                'model validated against the course reference Sensor Lab Studio (v2026-09-21)</div>', unsafe_allow_html=True)
+
+
+def fig_style(fig, h=400, title=None):
+    fig.update_layout(template="plotly_white", height=h, title=dict(text=title, font=dict(family=SERIF, size=16, color=DARK)) if title else None,
+                      font=dict(size=13), margin=dict(l=60, r=24, t=56 if title else 30, b=52),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
+                      colorway=[RED, BLUE, GREY, GREEN, AMBER])
+    fig.update_xaxes(showline=True, linecolor="#999", mirror=False, gridcolor="#EEE")
+    fig.update_yaxes(showline=True, linecolor="#999", gridcolor="#EEE")
+    return fig
+
+
+def chart(fig, h=400, title=None):
+    st.plotly_chart(fig_style(fig, h, title))

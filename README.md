@@ -3,7 +3,7 @@
 Sensing Technology Design Project · Milestone 3 (Design & Simulation)
 ARAtronics Research Center, German University in Cairo
 
-**Team:** Hanna Mounir (58-11495) · Omar Hossam (58-10096) · Youssef Abdelkhalek (58-4544)
+**Team:** Hanna Mounir · Omar Hossam · Youssef Abdelkhalek
 
 Our own sensor-simulation application for the proposed node: an ADXL345 capacitive MEMS accelerometer on an
 ESP32 that checks its own health (sensing element, mount, drift) before it reports a machine fault.
@@ -11,14 +11,15 @@ ESP32 that checks its own health (sensing element, mount, drift) before it repor
 ## Pages
 | Page | Adjustable | Output |
 |---|---|---|
-| 1 · Sensor design | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range | figures of merit, calibration, frequency response, noise budget, requirement check |
-| 2 · Parameter study | any parameter and range | 1-D sweeps (two quantities), 2-D maps with design limits, elasticities, CSV export |
-| 3 · Mount & acquisition | speed, unbalance, looseness, blades, mount type, tilt, ODR, range, FFT | time signal, spectrum, 1× amplitude, ISO 10816 zone, detection limit, mount transmissibility |
-| 4 · Sensor-health lab | window length, fault severity, data size, persistence | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
-| 5 · Self-test & drift | supply voltage, gain loss, tolerance, offset drift, temperature range | self-test pass/fail, apparent tilt vs. temperature |
+| Sensor Lab | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range, presets | figure-of-merit cards, virtual calibration and datasheet table, 1-D/2-D sweeps with design limits, elasticities, frequency response, noise budget, temperature drift, requirement check |
+| Acquisition Lab | speed, unbalance, looseness, blades, mount type, tilt, ODR, range, FFT length and averages | spectrum, 1× amplitude, ISO 10816 zone, detection limit, time signal and gravity vector, mount transmissibility |
+| Sensor-Health Lab | window length, fault severity, data size, persistence | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
+| Self-Test & Drift | supply voltage, gain loss, tolerance, offset drift, temperature range | self-test pass/fail per axis, apparent tilt vs. temperature |
+| Theory & References | — | equations, ISO zones, sources |
 
 ## Files
-- `app.py` — Streamlit user interface
+- `app.py` — Streamlit pages and navigation
+- `ui.py` — shared visual style (banner, figure-of-merit cards, plot theme)
 - `sensor_model.py` — MEMS mass-spring-damper physics (validated against the course's Sensor Lab Studio)
 - `signal_model.py` — machine vibration, mount, ADXL345 acquisition, FFT and ISO 10816 analysis
 - `health.py` — fault injection, window features, random forest + Isolation Forest, persistence filter
