@@ -1,0 +1,41 @@
+name: app-screenshots (headless test + capture)
+on:
+  push:
+    branches: [main]
+    paths: ["app.py", "ui.py", "sensor_model.py", "signal_model.py", "health.py", "tools/capture.py", ".github/workflows/screenshots.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+          pip freeze | grep -i -E "streamlit|plotly|scikit|numpy|pandas" > shots_versions.txt || true
+      - name: Run app and capture
+        run: |
+          mkdir -p shots
+          streamlit run app.py --server.headless true --server.port 8501 > shots/server.log 2>&1 &
+          sleep 12
+          python tools/capture.py
+          cp shots_versions.txt shots/
+      - name: Publish screenshots to the app-screenshots branch
+        if: always()
+        run: |
+          git config user.name "screenshot-bot"
+          git config user.email "screenshot-bot@users.noreply.github.com"
+          cp -r shots /tmp/shots
+          git checkout --orphan app-screenshots
+          git rm -rq --cached . || true
+          rm -rf shots && cp -r /tmp/shots shots
+          git add -f shots
+          git commit -m "Screenshots from run ${{ github.run_number }} [skip ci]"
+          git push -f origin app-screenshots
