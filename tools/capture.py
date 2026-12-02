@@ -15,6 +15,19 @@ BASE = "http://localhost:8501"
 W, H = 1440, 1000
 LOG, BOXES, FAILS = [], {}, []
 os.makedirs("shots/downloads", exist_ok=True)
+# Reports the computed font of the first multiselect chip and the elements around it (for the chip-font fix).
+CHIP_PROBE = """() => {
+  const ms = document.querySelector('[data-testid="stMultiSelect"]');
+  if (!ms) return 'no multiselect';
+  const w = document.createTreeWalker(ms, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { if (n.textContent.trim().startsWith('Sensing')) break; }
+  if (!n) return 'no chip text';
+  const el = n.parentElement, chain = [];
+  for (let e = el; e && e !== ms; e = e.parentElement)
+    chain.push(e.tagName.toLowerCase() + (e.getAttribute('data-baseweb') ? '[bw=' + e.getAttribute('data-baseweb') + ']' : '')
+               + (e.getAttribute('data-testid') ? '[tid=' + e.getAttribute('data-testid') + ']' : ''));
+  return 'font=' + getComputedStyle(el).fontFamily + ' | chain=' + chain.join(' < ');
+}"""
 
 
 def log(*a):
@@ -289,6 +302,7 @@ def run_light(br):
 
     # ---- Report
     go(page, "report"); step(shot, page, "29_report_page")
+    step(lambda pg: log("chip font probe:", pg.evaluate(CHIP_PROBE)), page)
     step(download, page, "Design report (HTML)", "vibration_node_design_report.html", min_bytes=20000)
     step(download, page, "All data (ZIP of CSV files)", "vibration_node_data.zip", min_bytes=5000)
     go(page, "theory"); step(shot, page, "30_theory")
