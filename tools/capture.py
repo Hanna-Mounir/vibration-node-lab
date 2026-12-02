@@ -120,6 +120,29 @@ def slide(page, label, key, n):
     settle(page)
 
 
+def slide_to(page, label, target, maxn=90):
+    """Move a slider with the keyboard until its displayed value equals target (robust against dropped key presses)."""
+    sl = page.locator('[data-testid="stSlider"]').filter(has_text=label).first
+    sl.scroll_into_view_if_needed()
+    thumb = sl.get_by_role("slider").first
+    val = sl.locator('[data-testid="stSliderThumbValue"]').first
+    def read():
+        try:
+            return float(val.inner_text().replace(",", "").split()[0])
+        except Exception:
+            return float(thumb.get_attribute("aria-valuenow"))
+    for _ in range(maxn):
+        v = read()
+        if abs(v - target) < 1e-6:
+            break
+        thumb.focus()
+        page.keyboard.press("ArrowRight" if v < target else "ArrowLeft")
+        time.sleep(0.25)
+    settle(page)
+    v = read()
+    (log if abs(v - target) < 1e-6 else fail)(f"slider {label} -> {v} (target {target})")
+
+
 def tab(page, name):
     page.get_by_role("tab", name=name).click()
     settle(page)
@@ -195,7 +218,7 @@ def run_light(br):
     go(page, "sensor_lab"); step(shot, page, "02_sensor_calibration")
     step(export, page, 0, "calibration")
     step(download, page, "Table (CSV)", "calibration_statistics.csv")
-    step(toggle, page, "Show individual readings"); step(slide, page, "Error bars", "ArrowRight", 4)
+    step(toggle, page, "Show individual readings"); step(slide_to, page, "Error bars", 3.0)
     step(shot, page, "03_calibration_errorbars")
     step(toggle, page, "Show individual readings")
     step(tab, page, "Parameter study"); step(shot, page, "04_sweep_mass")
@@ -209,7 +232,7 @@ def run_light(br):
     step(download, page, "Table (CSV)", "requirements.csv")
     # baseline + heavier proof mass
     step(lambda pg: (pg.get_by_role("button", name="Pin", exact=True).click(), settle(pg)), page)
-    step(slide, page, "Proof mass", "ArrowRight", 6); step(shot, page, "09_requirements_heavy_mass_vs_baseline")
+    step(slide_to, page, "Proof mass", 1.82); step(shot, page, "09_requirements_heavy_mass_vs_baseline")
     step(lambda pg: (pg.get_by_role("button", name="Clear", exact=True).click(), settle(pg)), page)
     step(select, page, "Start from", "ADXL345"); step(tab, page, "Calibration & statistics"); step(shot, page, "10_sensor_adxl_matched")
     step(select, page, "Start from", "Design point")
@@ -218,14 +241,14 @@ def run_light(br):
     go(page, "acquisition_lab"); step(shot, page, "11_acq_default")
     step(export, page, 0, "spectrum")
     step(select, page, "Mount type", "Double"); step(tab, page, "Mount transfer"); step(shot, page, "12_acq_tape_transfer")
-    step(select, page, "Mount type", "Loose"); step(slide, page, "Unbalance", "ArrowRight", 20)
+    step(select, page, "Mount type", "Loose"); step(slide_to, page, "Unbalance", 2.5)
     step(tab, page, "Spectrum"); step(shot, page, "13_acq_loose_unbalance")
     step(tab, page, "Time signal & gravity"); step(shot, page, "14_acq_loose_time")
     step(export, page, 0, "adxl345_samples")
     step(tab, page, "Results table"); step(shot, page, "15_acq_results_table")
-    step(select, page, "Mount type", "Screwed"); step(slide, page, "Unbalance", "ArrowLeft", 20)
-    step(slide, page, "Output data rate", "ArrowLeft", 3); step(tab, page, "Spectrum"); step(shot, page, "16_acq_odr400")
-    step(slide, page, "Output data rate", "ArrowRight", 3)
+    step(select, page, "Mount type", "Screwed"); step(slide_to, page, "Unbalance", 0.5)
+    step(slide_to, page, "Output data rate", 400); step(tab, page, "Spectrum"); step(shot, page, "16_acq_odr400")
+    step(slide_to, page, "Output data rate", 3200)
 
     # ---- Sensor-Health Lab
     go(page, "health_lab"); step(shot, page, "17_health_w256_sev1")
@@ -239,13 +262,13 @@ def run_light(br):
         settle(pg)
     step(upload, page); step(shot, page, "21_health_upload")
     step(tab, page, "Fault classes"); step(shot, page, "22_health_classes")
-    step(slide, page, "Fault severity", "ArrowLeft", 7); step(tab, page, "Confusion matrix"); step(shot, page, "23_health_w256_sev03")
-    step(slide, page, "Window length", "ArrowLeft", 2); step(shot, page, "24_health_w64_sev03")
+    step(slide_to, page, "Fault severity", 0.3); step(tab, page, "Confusion matrix"); step(shot, page, "23_health_w256_sev03")
+    step(slide_to, page, "Window length", 64); step(shot, page, "24_health_w64_sev03")
 
     # ---- Self-test & drift
     go(page, "self_test"); step(shot, page, "25_selftest_default")
-    step(slide, page, "Gain loss", "ArrowRight", 30); step(shot, page, "26_selftest_gainloss30")
-    step(slide, page, "Gain loss", "ArrowLeft", 30)
+    step(slide_to, page, "Gain loss", 30); step(shot, page, "26_selftest_gainloss30")
+    step(slide_to, page, "Gain loss", 0)
     step(tab, page, "Temperature drift & tilt (A4)"); step(shot, page, "27_drift_tilt")
     step(tab, page, "Drift-correction methods"); step(shot, page, "28_drift_correction")
 
