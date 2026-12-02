@@ -149,7 +149,7 @@ def page_home():
             (PG_REPORT, "LAB 05", "Report & Export", "Download the design report (HTML) and every data set (ZIP of CSV).")]
     ui.boxes([(k, t, d) for _, k, t, d in labs])
     for col, (pg, _, t, _) in zip(st.columns(len(labs)), labs):
-        col.page_link(pg, label=f"Open {t}", icon=":material/arrow_forward:")
+        col.page_link(pg, label="Open", icon=":material/arrow_forward:", help=f"Open the {t}")
     ui.read("every chart has an <b>Export</b> menu (interactive HTML, data as CSV) and a camera icon for PNG; every table can be "
             "downloaded as CSV; the <b>Report &amp; Export</b> page bundles everything. Switch between light and dark mode in the sidebar.")
 
@@ -516,19 +516,18 @@ def tab_window_study(c):
                 "window lengths of 32–512 samples at fault severities 0.3, 0.6 and 1.0 (same data size as in the sidebar).")
     key = f"ws_done_{c['per']}"
     if not st.session_state.get(key):
-        if st.button("Run window-length study", icon=":material/play_arrow:", type="primary", key="ws_run"):
-            st.session_state[key] = True
-        else:
-            ui.read("the study trains 15 classifiers and takes about a minute the first time; the result is kept for this "
-                    "data size.")
-            return
+        st.button("Run window-length study", icon=":material/play_arrow:", type="primary", key="ws_run",
+                  on_click=lambda: st.session_state.__setitem__(key, True))
+        ui.read("the study trains 15 classifiers and takes about a minute the first time; the result is kept for this "
+                "data size.")
+        return
     df = window_study(c["per"])
     ui.chart(figs.fig_window_study(df, M(), chosen=c["window"]), "window_length_study",
              data=df.round(3))
     show = df.rename(columns={"window": "Window (samples)", "severity": "Severity", "accuracy": "Accuracy (%)",
                               "decision_accuracy": "Decision accuracy (%)", "macro_f1": "Macro F1",
                               "if_caught": "Isolation Forest caught (%)", "if_false_alarms": "Isolation Forest false alarms (%)"})
-    ui.table(show.round(2), "window_length_study_table")
+    ui.table(show.round(2), "window_length_study_table", height=570)
     ui.read("short windows react fast but miss subtle faults; past 256 samples (80 ms) the gain is small while the decision "
             "delay keeps growing. The dotted line marks the window chosen in the sidebar.")
 

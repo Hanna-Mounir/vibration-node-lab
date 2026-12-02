@@ -265,7 +265,7 @@ def run_light(br):
     def run_study(pg):
         pg.get_by_role("button", name="Run window-length study").click()
         settle(pg, timeout=600)
-        if pg.get_by_role("button", name="Run window-length study").count():
+        if not pg.get_by_text("Accuracy, 11 classes (%)").count():
             fail("window study did not run")
     step(run_study, page); step(shot, page, "20b_health_window_study")
     step(tab, page, "Analyse a recording")
