@@ -194,6 +194,8 @@ _SYNC_JS = """<!-- vn-theme-sync -->
   const desired = "__MODE__", force = __FORCE__;
   const P = window.parent, doc = P.document;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const store = { get() { try { return P.localStorage.getItem("vn-theme"); } catch (e) { return null; } },
+                  set(v) { try { P.localStorage.setItem("vn-theme", v); } catch (e) {} } };
   function lum(c) { const m = (c || "").match(/[0-9.]+/g); if (!m) return 1; return (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255; }
   function native() { const app = doc.querySelector('[data-testid="stApp"]') || doc.body;
     return lum(P.getComputedStyle(app).backgroundColor) < 0.5 ? "dark" : "light"; }
@@ -201,32 +203,38 @@ _SYNC_JS = """<!-- vn-theme-sync -->
     doc.dispatchEvent(new KeyboardEvent("keydown", {key: "r", bubbles: true}));
     doc.dispatchEvent(new KeyboardEvent("keyup", {key: "r", bubbles: true}));
   }
-  let busy = false, tries = 0, reruns = 0;
-  async function sync() {
-    if (!force) {                         // follow the browser until the visitor uses the switch
-      const n = native();
-      doc.body.setAttribute("data-vn-theme", n);
-      if (n !== desired && reruns < 2) { reruns += 1; await sleep(250); if (native() !== desired) rerun(); }
-      return;
-    }
-    doc.body.setAttribute("data-vn-theme", desired);
-    if (busy || native() === desired || tries > 6) return;
-    busy = true; tries += 1;
+  let busy = false;
+  async function setNative(target) {   // select Light/Dark in Streamlit's own menu (its theme items are hidden by CSS)
+    if (busy) return; busy = true;
     doc.body.classList.add("vn-switching");
     try {
       const btn = doc.querySelector('[data-testid="stMainMenuButton"]');
-      if (btn) {
-        btn.click();
-        const id = desired === "dark" ? "Dark" : "Light";
-        for (let i = 0; i < 40; i++) {
-          await sleep(40);
-          const it = doc.querySelector('[data-testid="stMainMenuItem-theme-' + id + '"]');
-          if (it) { it.click(); break; }
-        }
-        await sleep(120);
-        if (doc.querySelector('[data-testid="stMainMenuPopover"]')) btn.click();
+      if (!btn) return;
+      btn.click();
+      const id = target === "dark" ? "Dark" : "Light";
+      for (let i = 0; i < 40; i++) {
+        await sleep(40);
+        const it = doc.querySelector('[data-testid="stMainMenuItem-theme-' + id + '"]');
+        if (it) { it.click(); break; }
       }
+      await sleep(120);
+      if (doc.querySelector('[data-testid="stMainMenuPopover"]')) btn.click();
     } finally { await sleep(150); doc.body.classList.remove("vn-switching"); busy = false; }
+  }
+  let tries = 0, reruns = 0;
+  async function sync() {
+    if (busy) return;
+    if (force) {                                   // the visitor used the switch: make the browser follow it
+      store.set(desired);
+      doc.body.setAttribute("data-vn-theme", desired);
+      if (native() !== desired && tries < 6) { tries += 1; await setNative(desired); }
+      return;
+    }
+    const pref = store.get();                      // a choice made earlier (any page, any visit)
+    if (pref && pref !== native() && tries < 3) { tries += 1; await setNative(pref); }
+    const n = native();
+    doc.body.setAttribute("data-vn-theme", n);
+    if (n !== desired && reruns < 3) { reruns += 1; await sleep(200); if (native() !== desired) rerun(); }
   }
   sync(); setInterval(sync, 700);
 })();

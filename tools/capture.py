@@ -267,14 +267,15 @@ def run_light(br):
     if s["native"] != "dark" or s["attr"] != "dark":
         fail("dark lost after sidebar navigation")
     step(shot, page, "d02_acq_dark")
-    go(page, "health_lab"); time.sleep(3)
+    go(page, "health_lab"); time.sleep(5); settle(page)
     s = theme_state(page, "dark after full reload")
     on = page.locator('[data-testid="stCheckbox"]').filter(has_text="Dark mode").locator("input").first.is_checked()
     log("toggle state after reload:", on)
     if s["native"] != "dark" or s["attr"] != "dark" or not on:
         fail("dark choice not kept after reload")
     step(toggle, page, "Dark mode"); time.sleep(2.5)
-    s = theme_state(page, "after toggle -> light")
+    on = page.locator('[data-testid="stCheckbox"]').filter(has_text="Dark mode").locator("input").first.is_checked()
+    s = theme_state(page, f"after toggle -> light (switch on: {on})")
     if s["native"] != "light" or s["attr"] != "light":
         fail("toggle back to light did not switch the theme")
     step(shot, page, "d03_health_back_to_light")
