@@ -94,6 +94,8 @@ def shot(page, name):
     page.set_viewport_size({"width": W, "height": max(H, min(h, 9500))})
     settle(page, timeout=30)
     BOXES[name] = page.evaluate(BOXES_JS)
+    page.mouse.move(2, 2)          # no hover: keeps chart toolbars and tooltips out of the screenshot
+    time.sleep(0.4)
     page.screenshot(path=f"shots/{name}.png")
     page.set_viewport_size({"width": W, "height": H})
     time.sleep(0.6)
