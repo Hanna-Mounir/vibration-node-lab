@@ -147,6 +147,34 @@ def persistence(labels: np.ndarray, k: int = 7, n: int = 12) -> np.ndarray:
     return np.array(out)
 
 
+SENSOR = "sensor / mount fault"
+
+
+def gate(labels: np.ndarray, k: int = 7, n: int = 12, k_sensor: int = 2, n_sensor: int = 4) -> np.ndarray:
+    """Asymmetric decision gate of the node.
+
+    * Sensor doubt wins fast: if at least k_sensor of the last n_sensor windows say "sensor / mount fault",
+      the node reports it at once, so no machine alarm can be raised from a sensor it no longer trusts.
+    * Any other state (healthy, machine fault) must be confirmed by k of the last n windows; otherwise the
+      previous decision is held.
+    A false "check sensor" costs a technician visit; a false machine alarm can stop a production line.
+    """
+    out = []
+    current = labels[0] if len(labels) else "healthy"
+    for i in range(len(labels)):
+        recent = labels[max(0, i - n_sensor + 1):i + 1]
+        if k_sensor > 0 and np.sum(recent == SENSOR) >= k_sensor:
+            current = SENSOR
+        else:
+            last = labels[max(0, i - n + 1):i + 1]
+            vals, counts = np.unique(last, return_counts=True)
+            j = np.argmax(counts)
+            if counts[j] >= k:
+                current = vals[j]
+        out.append(current)
+    return np.array(out)
+
+
 def demo_stream(models, window: int = 256, severity: float = 1.0, seed: int = 3,
                 sequence=("healthy", "unbalance", "loose mount", "healthy", "gain loss", "looseness")):
     """Run the trained node on a sequence of conditions; returns per-window raw and gated decisions."""
@@ -162,6 +190,6 @@ def demo_stream(models, window: int = 256, severity: float = 1.0, seed: int = 3,
             raw.append(CLASSES[int(models["rf"].predict(f[None])[0])]); true.append(name)
             sig.append(w[0].copy())
     groups_raw = np.array([GROUP[c] for c in raw])
-    gated = persistence(groups_raw)
+    gated = gate(groups_raw)
     return dict(true=np.array(true), raw=np.array(raw), groups_raw=groups_raw, gated=gated,
                 signal=np.concatenate(sig), window=window)

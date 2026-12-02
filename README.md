@@ -13,7 +13,7 @@ ESP32 that checks its own health (sensing element, mount, drift) before it repor
 |---|---|---|
 | Sensor Lab | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range, presets | figure-of-merit cards, virtual calibration and datasheet table, 1-D/2-D sweeps with design limits, elasticities, frequency response, noise budget, temperature drift, requirement check |
 | Acquisition Lab | speed, unbalance, looseness, blades, mount type, tilt, ODR, range, FFT length and averages | spectrum, 1× amplitude, ISO 10816 zone, detection limit, time signal and gravity vector, mount transmissibility |
-| Sensor-Health Lab | window length, fault severity, data size, persistence | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
+| Sensor-Health Lab | window length, fault severity, data size, decision gate (machine k of 12, sensor k of 4) | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
 | Self-Test & Drift | supply voltage, gain loss, tolerance, offset drift, temperature range | self-test pass/fail per axis, apparent tilt vs. temperature |
 | Theory & References | — | equations, ISO zones, sources |
 
@@ -22,7 +22,7 @@ ESP32 that checks its own health (sensing element, mount, drift) before it repor
 - `ui.py` — shared visual style (banner, figure-of-merit cards, plot theme)
 - `sensor_model.py` — MEMS mass-spring-damper physics (validated against the course's Sensor Lab Studio)
 - `signal_model.py` — machine vibration, mount, ADXL345 acquisition, FFT and ISO 10816 analysis
-- `health.py` — fault injection, window features, random forest + Isolation Forest, persistence filter
+- `health.py` — fault injection, window features, random forest + Isolation Forest, asymmetric decision gate
 
 ## Run locally
 ```

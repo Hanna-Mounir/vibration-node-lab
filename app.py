@@ -508,14 +508,19 @@ def page_health():
         per = st.slider("Windows per class", 40, 300, 120, 20)
     sb.markdown("#### 2 · Decision")
     with sb.expander("Gating", expanded=True):
-        k_of_n = st.slider("Persistence: k of 12 windows", 1, 12, 7)
+        k_of_n = st.slider("Machine alarm: k of 12 windows", 1, 12, 7,
+                           help="A healthy or machine-fault decision must be confirmed by k of the last 12 windows.")
+        k_sensor = st.slider("Sensor doubt: k of 4 windows", 0, 4, 2,
+                             help="Report 'check sensor' at once when k of the last 4 windows say sensor/mount fault "
+                                  "(0 = off, symmetric persistence only).")
 
     ui.banner(KICKER, "Sensor-Health Lab", "Inject machine and sensor faults, train the classifier and see whether the "
               "node blocks false machine alarms.")
     ui.problem("<b>Decision problem.</b> Eleven conditions — healthy, two machine faults and eight sensor/mount faults — are "
                "simulated through the full acquisition chain and cut into windows. A random forest names the condition, an "
-               "Isolation Forest trained on healthy data flags anything unusual, and a persistence filter gates the alarm: "
-               "a sensor/mount fault raises <i>check sensor</i> instead of a machine alarm.")
+               "Isolation Forest trained on healthy data flags anything unusual, and an asymmetric gate decides: "
+               "sensor doubt raises <i>check sensor</i> at once and blocks the machine alarm, which itself needs "
+               "several windows of confirmation.")
     m = trained(window, sev, per)
     cm = hl.confusion(m["yte"], m["yp"])
     acc = np.trace(cm) / cm.sum()
@@ -551,7 +556,7 @@ def page_health():
                 "kurtosis and spike_score detect impacts and spikes; flat_frac a stuck output; clip_frac saturation.")
     with t3:
         demo = hl.demo_stream(m, window=window, severity=sev)
-        gated = hl.persistence(demo["groups_raw"], k=k_of_n, n=12)
+        gated = hl.gate(demo["groups_raw"], k=k_of_n, n=12, k_sensor=k_sensor, n_sensor=4)
         n = len(demo["true"])
         gcode = {"healthy": 0, "machine fault": 1, "sensor / mount fault": 2}
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.58, 0.42], vertical_spacing=0.06)
@@ -563,7 +568,7 @@ def page_health():
         fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in demo["groups_raw"]], mode="markers",
                                  marker=dict(color=AMBER, size=4), name="per-window decision"), 2, 1)
         fig.add_trace(go.Scatter(x=tw, y=[gcode[c] for c in gated], mode="lines",
-                                 line=dict(color=RED, width=2.5, shape="hv"), name=f"gated output ({k_of_n} of 12)"), 2, 1)
+                                 line=dict(color=RED, width=2.5, shape="hv"), name=f"node decision (machine {k_of_n}/12, sensor {k_sensor}/4)"), 2, 1)
         fig.update_yaxes(tickvals=[0, 1, 2], ticktext=["healthy", "machine fault", "check sensor"], row=2, col=1, range=[-0.4, 2.4])
         fig.update_yaxes(title_text="g", row=1, col=1)
         fig.update_xaxes(title_text="Time (s)", row=2, col=1)
