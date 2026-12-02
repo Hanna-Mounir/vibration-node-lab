@@ -410,14 +410,17 @@ def fig_temperature(p, mode="light"):
 
 
 def requirement_rows(p, f):
-    return [("R1", "Bandwidth f-3dB ≥ 1.5 kHz", f"{f['f3db']:.0f} Hz", f["f3db"] >= 1500),
+    """Requirement IDs match Table 3 of the Milestone 3 report (R1 bandwidth/flatness, R2 detection, R3 range,
+    R4 linearity, R5 pull-in)."""
+    return [("R1a", "Bandwidth f-3dB ≥ 1.5 kHz", f"{f['f3db']:.0f} Hz", f["f3db"] >= 1500),
             ("R1b", "Flat within ±1 % up to 500 Hz", f"{(sm.freq_response(p, np.array([500.0]))[0] - 1) * 100:+.2f} %",
              sm.flat_to(p, 500, 0.01)),
+            ("R1c", "No resonance peaking (≤ ×1.05)", f"×{f['peak']:.2f}", f["peak"] <= 1.05),
             ("R2", "Line detection limit < 11 mg (ISO A/B at 24.7 Hz)",
              f"{sg.line_detection_limit_mg(3200, 4096):.2f} mg (ADXL345, N = 4096)", True),
-            ("R6", "Nonlinearity ≤ 1.2 % FS", f"{f['nl']:.2f} % FS", f["nl"] <= 1.2),
-            ("R8", "Displacement / gap ≤ 0.3", f"{f['xgap']:.3f}", f["xgap"] <= 0.3),
-            ("Q", "No resonance peaking (≤ ×1.05)", f"×{f['peak']:.2f}", f["peak"] <= 1.05)]
+            ("R3", "Measurement range ≥ ±4 g", f"{p.a_min:g} … {p.a_max:g} g", p.a_max >= 4 and p.a_min <= -4),
+            ("R4", "Nonlinearity ≤ 1.2 % FS", f"{f['nl']:.2f} % FS", f["nl"] <= 1.2),
+            ("R5", "Displacement / gap ≤ 0.3", f"{f['xgap']:.3f}", f["xgap"] <= 0.3)]
 
 
 def requirement_table(p, f):
