@@ -161,8 +161,8 @@ def fig_calibration(p, cal, mode="light", show_readings=True, err_k=0.0):
     fig.add_trace(go.Scatter(x=a, y=cal["sd"], mode="lines+markers", line=dict(color=P["pri"]), name="SD",
                              showlegend=False), 1, 3)
     fig.add_hline(y=0, line_color=P["neu"], row=1, col=2)
-    fig.add_hline(y=cal["pooled_sd"], line_dash="dash", line_color=P["sec"], row=1, col=3, annotation_text="pooled SD",
-                  annotation_font_color=P["sec"])
+    fig.add_trace(go.Scatter(x=[a[0], a[-1]], y=[cal["pooled_sd"]] * 2, mode="lines", line=dict(color=P["sec"], dash="dash", width=2),
+                             name=f"pooled SD = {cal['pooled_sd']:.2f} mV"), 1, 3)
     fig.update_xaxes(title_text="Acceleration (g)")
     fig.update_yaxes(title_text="Output (mV)", row=1, col=1)
     fig.update_yaxes(title_text="Residual (mV)", row=1, col=2)
@@ -240,7 +240,8 @@ def fig_sweep(p, par, q1, q2="none", xs=None, logy=True, mode="light", base=None
 
 
 LIMITS = {"f3db": (1500, "≥", "requirement f-3dB ≥ 1.5 kHz"), "xgap": (0.3, "≤", "pull-in limit x/d0 ≤ 0.3"),
-          "nl": (1.2, "≤", "nonlinearity ≤ 1.2 % FS"), "lod_mg": (11.0, "≤", "ISO A/B boundary 11 mg")}
+          "nl": (1.2, "≤", "nonlinearity ≤ 1.2 % FS"), "peak": (1.05, "≤", "resonance peak ≤ ×1.05"),
+          "lod_mg": (11.0, "≤", "ISO A/B boundary 11 mg")}
 
 
 def fig_tradeoff(p, par, q1, q2, xs, mode="light", base=None):
@@ -258,7 +259,8 @@ def fig_tradeoff(p, par, q1, q2, xs, mode="light", base=None):
     fig.add_trace(go.Scatter(x=x, y=y, mode="lines", line=dict(color=P["neu"], width=1.5), name=f"sweep of {sm.SWEEPABLE[par][0].lower()}",
                              text=[f"{SWEEP_LABEL[par]} = {v:.3g}" for v in xs], hoverinfo="text+x+y"))
     fig.add_trace(go.Scatter(x=x[ok], y=y[ok], mode="markers", marker=dict(color=P["ok"], size=7),
-                             name="meets f-3dB, nonlinearity and pull-in limits", text=[f"{SWEEP_LABEL[par]} = {v:.3g}" for v in xs[ok]],
+                             name="meets bandwidth, peaking, linearity and pull-in limits",
+                             text=[f"{SWEEP_LABEL[par]} = {v:.3g}" for v in xs[ok]],
                              hoverinfo="text+x+y"))
     if base is not None:
         fig.add_trace(go.Scatter(x=[sm.quantity(base, q2)], y=[sm.quantity(base, q1)], mode="markers",
@@ -350,7 +352,10 @@ def fig_freqresp(p, f, mode="light", base=None):
         yb = sm.freq_response(base, fr) * fb["S_lin"]
         fig.add_trace(go.Scatter(x=fr, y=yb, line=dict(color=P["sec"], dash="dash", width=2), name="baseline design"))
         data["|S| baseline (mV/g)"] = yb
-    vline(fig, f["f3db"], "f-3dB", color=P["warn"])
+    # f-3dB label at the foot of its line, where it cannot collide with the band labels at the top
+    fig.add_vline(x=f["f3db"], line_dash="dot", line_color=P["warn"], line_width=1.3)
+    fig.add_annotation(x=float(np.log10(f["f3db"])), y=0, xref="x", yref="paper", text=f"f-3dB = {f['f3db']:.0f} Hz",
+                       showarrow=False, xanchor="left", yanchor="bottom", xshift=4, yshift=4, font=dict(size=11, color=P["warn"]))
     fig.update_xaxes(type="log", title="Frequency (Hz)")
     fig.update_yaxes(type="log", title="Sensitivity magnitude (mV/g)")
     return style(fig, mode, 450, "Frequency response against the application bands"), pd.DataFrame(data)
@@ -373,11 +378,10 @@ def fig_lod_bw(p, f, mode="light"):
                              name="current bandwidth", showlegend=False))
     enbw = 1.5 * 3200 / 4096
     line = sg.line_detection_limit_mg(3200, 4096)
-    fig.add_trace(go.Scatter(x=[enbw], y=[line], mode="markers+text", marker=dict(size=13, color=P["ok"], symbol="square"),
-                             text=[f"one FFT line: {line:.2f} mg"], textposition="top right", textfont=dict(color=P["ok"], size=11),
-                             name="one 4096-point FFT line (ADXL345)"))
+    fig.add_trace(go.Scatter(x=[enbw], y=[line], mode="markers", marker=dict(size=13, color=P["ok"], symbol="square"),
+                             name=f"one 4096-point FFT line (ADXL345): {line:.2f} mg"))
     for v, txt in [(11.2, "ISO A/B at 24.7 Hz (11 mg)"), (22.4, "ISO A/B at 49.3 Hz (22 mg)")]:
-        hline(fig, v, txt, color=P["ok"], dash="dash")
+        hline(fig, v, txt, color=P["ok"], dash="dash", anchor="left")
     fig.update_xaxes(type="log", title="Measurement (noise) bandwidth (Hz)")
     fig.update_yaxes(type="log", title="Detection limit 3σ/S (mg)")
     return (style(fig, mode, 430, "Detection limit vs. bandwidth"),
@@ -388,15 +392,21 @@ def fig_temperature(p, mode="light"):
     P = pal(mode)
     T = np.linspace(-40, 125, 45)
     tc = sm.temperature_curves(p, T)
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=T, y=tc["dS_pct"], line=dict(color=P["pri"], width=3), name="sensitivity change (%)"), secondary_y=False)
-    fig.add_trace(go.Scatter(x=T, y=tc["offset_mg"], line=dict(color=P["sec"], width=2, dash="dash"), name="0-g offset (mg)"),
-                  secondary_y=True)
-    fig.update_xaxes(title="Temperature (°C)")
-    fig.update_yaxes(title_text="ΔS/S (%)", secondary_y=False)
-    fig.update_yaxes(title_text="Offset (mg)", secondary_y=True, showgrid=False)
+    # two panels: both curves are straight lines in T, so on shared axes they would lie on top of each other
+    fig = make_subplots(rows=1, cols=2, horizontal_spacing=0.1, subplot_titles=("Sensitivity change", "0-g offset"))
+    fig.add_trace(go.Scatter(x=T, y=tc["dS_pct"], line=dict(color=P["pri"], width=3), name="sensitivity change (%)"), 1, 1)
+    fig.add_trace(go.Scatter(x=T, y=tc["offset_mg"], line=dict(color=P["sec"], width=3), name="0-g offset (mg)"), 1, 2)
+    for col in (1, 2):
+        fig.add_vrect(x0=10, x1=70, fillcolor=P["b_speed"], line_width=0, layer="below", row=1, col=col)
+        sfx = "" if col == 1 else str(col)
+        fig.add_annotation(x=10, y=1, xref="x" + sfx, yref=f"y{sfx} domain", text="plant 10–70 °C", showarrow=False,
+                           xanchor="left", yanchor="top", xshift=3, font=dict(size=11, color=P["ok"]))
+    fig.update_xaxes(title_text="Temperature (°C)")
+    fig.update_yaxes(title_text="ΔS/S (%)", row=1, col=1)
+    fig.update_yaxes(title_text="Offset (mg)", row=1, col=2)
+    fig.update_layout(showlegend=False)
     df = pd.DataFrame({"temperature (°C)": T, "sensitivity change (%)": tc["dS_pct"], "offset (mg)": tc["offset_mg"]})
-    return style(fig, mode, 370, "Temperature drift"), df
+    return style(fig, mode, 380, "Temperature drift", top=96), df
 
 
 def requirement_rows(p, f):
@@ -477,7 +487,18 @@ def fig_spectrum(r, mode="light"):
     fig.add_trace(go.Scatter(x=sp["f"][1:], y=sp["amp"][1:] * 1e3, line=dict(color=P["pri"], width=1.3), name="x axis (mg rms per line)"))
     hline(fig, r["lod"], "3σ line detection limit", color=P["neu"], anchor="left")
     vline(fig, r["f1"], "1×", color=P["ok"], dash="dash")
-    vline(fig, c["blades"] * r["f1"], "blade pass", color=P["sec"], dash="dash")
+    fs, fbp = c["odr"], c["blades"] * r["f1"]
+    if fbp < fs / 2:
+        vline(fig, fbp, "blade pass", color=P["sec"], dash="dash")
+    else:  # above Nyquist: the blade-pass line folds back into the band
+        fa = fbp % fs
+        fa = fs - fa if fa > fs / 2 else fa
+    if fbp >= fs / 2 and fa >= 5:
+        fig.add_vline(x=fa, line_dash="dash", line_color=P["bad"], line_width=1.3)
+        right = np.log10(fa / 5) > 0.75 * np.log10(fs / 2 / 5)
+        fig.add_annotation(x=float(np.log10(fa)), y=1, xref="x", yref="paper", text=f"blade pass {fbp:.0f} Hz, aliased to {fa:.0f} Hz",
+                           showarrow=False, xanchor="right" if right else "left", yanchor="top", xshift=-3 if right else 3,
+                           font=dict(size=11, color=P["bad"]))
     if c["odr"] / 2 > 600:
         vband(fig, 600, min(1500, c["odr"] / 2), P["b_mount"], "mount band", color=P["warn"])
     fig.update_xaxes(type="log", title="Frequency (Hz)", range=[np.log10(5), np.log10(c["odr"] / 2)])
@@ -641,6 +662,9 @@ def fig_window_study(df, mode="light", chosen=256):
                                  name=f"severity {sev:g}", legendgroup=str(sev), showlegend=False), 1, 2)
     for col in (1, 2):
         fig.add_vline(x=chosen, line_dash="dot", line_color=P["ok"], row=1, col=col)
+        sfx = "" if col == 1 else str(col)
+        fig.add_annotation(x=float(np.log10(chosen)), y=0, xref="x" + sfx, yref=f"y{sfx} domain", text=f"chosen: {chosen}",
+                           showarrow=False, xanchor="right", yanchor="bottom", xshift=-4, yshift=4, font=dict(size=11, color=P["ok"]))
     fig.update_xaxes(type="log", tickvals=[32, 64, 128, 256, 512], ticktext=["32", "64", "128", "256", "512"],
                      title_text="Window length (samples)")
     fig.update_yaxes(range=[60, 101])
@@ -734,7 +758,8 @@ def compute_selftest(cfg: dict) -> dict:
     off = c["tco"] * (T - 25)
     resid = rng.normal(0, 1.0, len(T)) if c["comp"] else off
     tilt = np.degrees(np.arctan(np.abs(resid) * 1e-3))
-    return dict(cfg=c, lim=lim, base=base, res=res, T=T, resid=resid, tilt=tilt)
+    tilt_raw = np.degrees(np.arctan(np.abs(off) * 1e-3))
+    return dict(cfg=c, lim=lim, base=base, res=res, T=T, resid=resid, tilt=tilt, off=off, tilt_raw=tilt_raw)
 
 
 def selftest_table(s):
@@ -754,7 +779,8 @@ def fig_selftest(s, mode="light"):
     fig.add_trace(go.Scatter(x=losses, y=y, line=dict(color=P["pri"], width=3), name="Δz vs. gain loss"))
     fig.add_hline(y=lim["z"][0], line_dash="dot", line_color=P["bad"], annotation_text="datasheet minimum",
                   annotation_font_color=P["bad"])
-    fig.add_vline(x=c["loss"], line_dash="dash", line_color=P["neu"])
+    fig.add_trace(go.Scatter(x=[c["loss"]], y=[base["z"] * (1 - c["loss"] / 100)], mode="markers",
+                             marker=dict(size=13, color=P["marker"], symbol="diamond"), name=f"current setting: {c['loss']:g} % gain loss"))
     fig.update_xaxes(title="Gain loss of the sensing element (%)")
     fig.update_yaxes(title="Self-test output change, z (g)")
     return (style(fig, mode, 370, "A gain loss leaves the pass band long before it leaves the datasheet limits"),
@@ -763,17 +789,26 @@ def fig_selftest(s, mode="light"):
 
 def fig_drift(s, mode="light"):
     P = pal(mode)
-    T, resid, tilt = s["T"], s["resid"], s["tilt"]
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=T, y=resid, line=dict(color=P["pri"], width=3), name="x-axis offset (mg)"), secondary_y=False)
-    fig.add_trace(go.Scatter(x=T, y=tilt, line=dict(color=P["sec"], dash="dash", width=2.5), name="apparent tilt (°)"), secondary_y=True)
-    fig.add_trace(go.Scatter(x=[T[0], T[-1]], y=[2, 2], mode="lines", line=dict(color=P["warn"], dash="dot"), name="tilt threshold 2°"),
-                  secondary_y=True)
-    fig.update_xaxes(title="Temperature (°C)")
-    fig.update_yaxes(title_text="Offset (mg)", secondary_y=False)
-    fig.update_yaxes(title_text="Apparent tilt (°)", secondary_y=True, showgrid=False)
-    return (style(fig, mode, 390, "Offset drift and the tilt it would fake"),
-            pd.DataFrame({"temperature (°C)": T, "offset (mg)": resid, "apparent tilt (deg)": tilt}))
+    T, resid, tilt, off, tilt_raw, comp = s["T"], s["resid"], s["tilt"], s["off"], s["tilt_raw"], s["cfg"]["comp"]
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.09, row_heights=[0.5, 0.5])
+    fig.add_trace(go.Scatter(x=T, y=off, line=dict(color=P["neu"], width=2, dash="dash"), name="without temperature compensation",
+                             legendgroup="raw"), 1, 1)
+    fig.add_trace(go.Scatter(x=T, y=tilt_raw, line=dict(color=P["neu"], width=2, dash="dash"), name="without temperature compensation",
+                             legendgroup="raw", showlegend=False), 2, 1)
+    if comp:
+        fig.add_trace(go.Scatter(x=T, y=resid, line=dict(color=P["pri"], width=2.5), name="with compensation (residual)",
+                                 legendgroup="comp"), 1, 1)
+        fig.add_trace(go.Scatter(x=T, y=tilt, line=dict(color=P["pri"], width=2.5), name="with compensation (residual)",
+                                 legendgroup="comp", showlegend=False), 2, 1)
+    fig.add_trace(go.Scatter(x=[T[0], T[-1]], y=[2, 2], mode="lines", line=dict(color=P["bad"], dash="dot", width=2),
+                             name="tilt alarm threshold 2°"), 2, 1)
+    fig.update_xaxes(title_text="Temperature (°C)", row=2, col=1)
+    fig.update_yaxes(title_text="x-axis offset (mg)", row=1, col=1)
+    fig.update_yaxes(title_text="Apparent tilt (°)", rangemode="tozero", row=2, col=1)
+    data = {"temperature (°C)": T, "offset without compensation (mg)": off, "apparent tilt without compensation (deg)": tilt_raw}
+    if comp:
+        data.update({"offset after compensation (mg)": resid, "apparent tilt after compensation (deg)": tilt})
+    return style(fig, mode, 470, "Offset drift and the tilt it would fake"), pd.DataFrame(data)
 
 
 def compute_drift_correction(p, t_lo=10.0, t_hi=70.0, n=1500, seed=3, tco=0.4, quad_ppm=40.0):
