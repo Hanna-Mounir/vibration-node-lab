@@ -55,12 +55,20 @@ def problem(text: str):
     st.markdown(f'<div class="vn-problem">{text}</div>', unsafe_allow_html=True)
 
 
+def _lab(text: str) -> str:
+    """Escape a card label; keep Greek letters lower-case (CSS upper-casing turns σ into Σ)."""
+    out = html.escape(text)
+    for ch in "σµμζβωΔ":
+        out = out.replace(ch, f'<span style="text-transform:none">{ch}</span>')
+    return out
+
+
 def cards(items):
     """items: list of dicts {label, value, unit, meta, hint, state}"""
     out = ['<div class="vn-grid">']
     for it in items:
         cls = "vn-card " + it.get("state", "")
-        out.append(f'<div class="{cls}"><div class="lab">{html.escape(it["label"])}</div>'
+        out.append(f'<div class="{cls}"><div class="lab">{_lab(it["label"])}</div>'
                    f'<div class="val">{it["value"]}<small>{html.escape(it.get("unit", ""))}</small></div>'
                    + (f'<div class="meta">{it["meta"]}</div>' if it.get("meta") else "")
                    + (f'<div class="hint">{it["hint"]}</div>' if it.get("hint") and explain() else "")

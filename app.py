@@ -459,7 +459,7 @@ def page_acquisition():
         if odr / 2 > 600:
             fig.add_vrect(x0=600, x1=min(1500, odr / 2), fillcolor="rgba(178,106,0,0.12)", line_width=0, annotation_text="mount band")
         fig.update_xaxes(type="log", title="Frequency (Hz)", range=[np.log10(5), np.log10(odr / 2)])
-        fig.update_yaxes(type="log", title="Amplitude (mg rms)")
+        fig.update_yaxes(type="log", title="Amplitude (mg rms)", dtick=1)
         ui.chart(fig, 440, "Averaged Hann spectrum of the x axis")
         ui.read("peaks above the dotted line are resolvable. Unbalance raises the 1× line; machine looseness adds harmonics "
                 "and broadband impacts; a loose mount lifts the mount band.")
@@ -617,10 +617,10 @@ def page_selftest():
         dev = (meas / base[ax] - 1) * 100
         ok = (lim[ax][0] <= meas <= lim[ax][1]) and abs(dev) <= tol
         results.append((ax, meas, dev, ok))
-    ui.cards([dict(label=f"Self-test Δ{ax}", value=f"{meas:.3f}", unit="g", meta=f"{dev:+.1f} % vs. baseline · {'pass' if ok else 'fail'}",
+    ui.cards([dict(label=f"Self-test Δ{ax}", value=f"{meas:.3f}", unit="g", meta=f"{(round(dev,1) or 0.0):+.1f} % vs. baseline · {'pass' if ok else 'fail'}",
                    state="ok" if ok else "bad") for ax, meas, dev, ok in results])
     st.markdown("#### Electrostatic self-test (A2)")
-    tbl = pd.DataFrame([[ax, f"{lim[ax][0]:.2f} … {lim[ax][1]:.2f}", f"{base[ax]:.3f}", f"{meas:.3f}", f"{dev:+.1f}", "pass" if ok else "fail"]
+    tbl = pd.DataFrame([[ax, f"{lim[ax][0]:.2f} … {lim[ax][1]:.2f}", f"{base[ax]:.3f}", f"{meas:.3f}", f"{(round(dev,1) or 0.0):+.1f}", "pass" if ok else "fail"]
                         for ax, meas, dev, ok in results],
                        columns=["Axis", "Datasheet limits at Vs [g]", "Baseline Δ [g]", "Measured Δ [g]", "Deviation [%]", "Result"])
     st.dataframe(tbl, hide_index=True)
