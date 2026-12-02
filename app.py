@@ -389,12 +389,11 @@ def tab_requirements(p, f):
             ("R6", "Nonlinearity ≤ 1.2 % FS", f"{f['nl']:.2f} % FS", f["nl"] <= 1.2),
             ("R8", "Displacement / gap ≤ 0.3", f"{f['xgap']:.3f}", f["xgap"] <= 0.3),
             ("Q", "No resonance peaking (≤ ×1.05)", f"×{f['peak']:.2f}", f["peak"] <= 1.05)]
-    htm = ["<table style='width:100%;border-collapse:collapse;font-size:.92rem'>",
-           "<tr style='background:#2B2B2B;color:#fff'><th style='padding:6px'>ID</th><th style='text-align:left'>Requirement</th>"
-           "<th style='text-align:left'>Current design</th><th>Status</th></tr>"]
+    htm = ["<table class='vn-table'>",
+           "<tr><th style='text-align:center'>ID</th><th>Requirement</th><th>Current design</th>"
+           "<th style='text-align:center'>Status</th></tr>"]
     for i, (rid, txt, cur, ok) in enumerate(rows):
-        bg = "#F7F7F7" if i % 2 else "#fff"
-        htm.append(f"<tr style='background:{bg}'><td style='padding:6px;text-align:center'><b>{rid}</b></td><td>{txt}</td>"
+        htm.append(f"<tr class='r{i % 2}'><td style='text-align:center'><b>{rid}</b></td><td>{txt}</td>"
                    f"<td>{cur}</td><td style='text-align:center'>{ui.pill(ok)}</td></tr>")
     htm.append("</table>")
     st.markdown("".join(htm), unsafe_allow_html=True)
@@ -712,5 +711,7 @@ PG_THEORY = st.Page(page_theory, title="Theory & References", icon=":material/me
 
 nav = st.navigation([PG_HOME, PG_SENSOR, PG_ACQ, PG_HEALTH, PG_SELF, PG_THEORY])
 st.sidebar.toggle("Student mode (show explanations)", key="student_mode")
+st.sidebar.caption("Light or dark: follows your device. To change it, open the ⋮ menu (top right) → Settings.")
 st.sidebar.divider()
 nav.run()
+ui.theme_watch()
