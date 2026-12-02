@@ -2,14 +2,14 @@ name: app-screenshots (headless test + capture)
 on:
   push:
     branches: [main]
-    paths: ["app.py", "ui.py", "sensor_model.py", "signal_model.py", "health.py", "tools/capture.py", ".github/workflows/screenshots.yml"]
+    paths: ["app.py", "ui.py", "figs.py", "report.py", "sensor_model.py", "signal_model.py", "health.py", "tools/capture.py", ".streamlit/config.toml", ".github/workflows/screenshots.yml"]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,7 +24,7 @@ jobs:
         run: |
           mkdir -p shots
           streamlit run app.py --server.headless true --server.port 8501 > shots/server.log 2>&1 &
-          sleep 12
+          sleep 15
           python tools/capture.py
           cp shots_versions.txt shots/
       - name: Publish screenshots to the app-screenshots branch

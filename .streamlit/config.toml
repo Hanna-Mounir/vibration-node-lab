@@ -1,18 +1,30 @@
 [theme]
-primaryColor = "#9B1C1C"
-font = "sans serif"
+font = "Exo 2:https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&display=swap, sans-serif"
+headingFont = "Rajdhani:https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap, monospace"
+baseRadius = "small"
 
 [theme.light]
-primaryColor = "#9B1C1C"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F1F1"
-textColor = "#1E1E1E"
+primaryColor = "#0E7490"
+backgroundColor = "#F3F7FB"
+secondaryBackgroundColor = "#E3ECF5"
+textColor = "#0B1726"
+borderColor = "#C3D6E6"
+
+[theme.light.sidebar]
+backgroundColor = "#EAF1F8"
+secondaryBackgroundColor = "#DCE7F2"
 
 [theme.dark]
-primaryColor = "#E06666"
-backgroundColor = "#111318"
-secondaryBackgroundColor = "#1C1F26"
-textColor = "#E8E6E3"
+primaryColor = "#22D3EE"
+backgroundColor = "#050A14"
+secondaryBackgroundColor = "#0C1830"
+textColor = "#DCEBFA"
+borderColor = "#16324A"
+
+[theme.dark.sidebar]
+backgroundColor = "#07101E"
+secondaryBackgroundColor = "#0C1830"
 
 [client]
 toolbarMode = "viewer"
