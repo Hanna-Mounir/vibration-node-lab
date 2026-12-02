@@ -32,6 +32,7 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&fam
 ORB = "'Orbitron', 'Rajdhani', sans-serif"
 RAJ = "'Rajdhani', 'Exo 2', sans-serif"
 MONO = "'JetBrains Mono', ui-monospace, monospace"
+EXO = "'Exo 2', 'Segoe UI', sans-serif"
 
 CSS = f"""
 <style>
@@ -45,7 +46,11 @@ body[data-vn-theme="dark"] {{ {_vars(DARK_VARS)}; }}
   background-size: 34px 34px; background-position: -1px -1px; }}
 [data-testid="stHeader"] {{ background: transparent; }}
 [data-testid="stSidebar"] {{ border-right: 1px solid var(--vn-border); }}
-[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span {{ font-family: {RAJ}; font-weight: 600; letter-spacing: .04em; }}
+[data-testid="stSidebarNavLink"] [data-testid="stSidebarNavLinkLabel"], [data-testid="stSidebarNavLink"] p {{ font-family: {RAJ};
+  font-weight: 600; letter-spacing: .05em; font-size: 1.0rem; }}
+[data-testid="stApp"] .stMarkdown p, [data-testid="stApp"] .stMarkdown li, [data-testid="stWidgetLabel"] p,
+[data-testid="stCaptionContainer"], .vn-problem, .vn-read, .vn-card .meta, .vn-card .hint, .vn-step p, .vn-node .d,
+.vn-banner .sub, .vn-team, .vn-table td {{ font-family: {EXO}; }}
 [data-testid="stSidebar"] h3, [data-testid="stSidebar"] h4 {{ font-family: {RAJ}; color: var(--vn-accent); text-transform: uppercase;
   letter-spacing: .12em; font-size: .92rem; font-weight: 700; }}
 h1, h2, h3, h4 {{ font-family: {RAJ}; letter-spacing: .02em; }}

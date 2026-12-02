@@ -11,26 +11,29 @@ ESP32 that checks its own health (sensing element, mount, drift) before it repor
 ## Pages
 | Page | Adjustable | Output |
 |---|---|---|
-| Sensor Lab | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range, presets | figure-of-merit cards, virtual calibration and datasheet table, 1-D/2-D sweeps with design limits, elasticities, frequency response, noise budget, temperature drift, requirement check |
-| Acquisition Lab | speed, unbalance, looseness, blades, mount type, tilt, ODR, range, FFT length and averages | spectrum, 1× amplitude, ISO 10816 zone, detection limit, time signal and gravity vector, mount transmissibility |
-| Sensor-Health Lab | window length, fault severity, data size, decision gate (machine k of 12, sensor k of 4) | confusion matrix, Isolation Forest, feature importance, gated decision on a demo stream |
-| Self-Test & Drift | supply voltage, gain loss, tolerance, offset drift, temperature range | self-test pass/fail per axis, apparent tilt vs. temperature |
+| Home | — | how the node works (signal chain), design at a glance, the four self-checks, links to every lab |
+| Sensor Lab | proof mass, stiffness, damping, gap, bias, gain, noise, bandwidth, nonlinearity, temperature, range, presets, baseline | figure-of-merit cards (with change vs. a pinned baseline), virtual calibration with readings and error bars, 1-D/2-D sweeps with design limits, elasticities, frequency response, derived quantities, noise budget, temperature drift, requirement check |
+| Acquisition Lab | speed, unbalance, looseness, blades, mount type, tilt, ODR, range, FFT length and averages | spectrum, 1× amplitude, ISO 10816 zone, detection limit, mount-band energy, time signal and gravity vector, mount transmissibility, results table |
+| Sensor-Health Lab | window length, fault severity, data size, decision gate (machine k of 12, sensor k of 4), uploaded recordings | accuracy, macro F1, confusion matrix, feature importance, Isolation Forest per condition, gated decision on a demo stream, analysis of an uploaded ADXL345 log (CSV) |
+| Self-Test & Drift | supply voltage, gain loss, tolerance, offset drift, temperature range, compensation | self-test pass/fail per axis, pass band vs. gain loss, apparent tilt vs. temperature, comparison of drift-correction methods |
+| Report & Export | report sections | design report (standalone HTML, printable to PDF) and all data as a ZIP of CSV files |
 | Theory & References | — | equations, ISO zones, sources |
+
+Every chart has an **Export** menu (interactive HTML, data as CSV) and a camera icon for PNG; every table has a CSV
+download. A **Dark mode** switch in the sidebar changes the whole app between its light and dark theme.
 
 ## Files
 - `app.py` — Streamlit pages and navigation
-- `ui.py` — shared visual style (banner, figure-of-merit cards, plot theme)
-- `sensor_model.py` — MEMS mass-spring-damper physics (validated against the course's Sensor Lab Studio)
+- `ui.py` — visual style (HUD theme, cards, banners), export menus, light/dark switching
+- `figs.py` — figures, computations and exports shared by the pages and the report
+- `report.py` — downloadable HTML report and ZIP data bundle
+- `sensor_model.py` — MEMS mass-spring-damper physics
 - `signal_model.py` — machine vibration, mount, ADXL345 acquisition, FFT and ISO 10816 analysis
 - `health.py` — fault injection, window features, random forest + Isolation Forest, asymmetric decision gate
+- `tools/capture.py` + `.github/workflows/screenshots.yml` — end-to-end test of every page (light and dark) and screenshots
 
 ## Run locally
 ```
 pip install -r requirements.txt
 streamlit run app.py
 ```
-
-## Model validation
-At m = 1 mg, k = 100 N/m, ζ = 0.7, d0 = 2 µm, V_b = 2.5 V, G = 2.5, e_n = 12 µV/√Hz, ±4 g, 1.61 kHz the app gives
-S = 293.7 mV/g, noise 1.204 mV, detection limit 0.0123 g, nonlinearity 1.12 % FS, f-3dB = 1608 Hz — identical to the
-reference Sensor Lab Studio (v2026-09-21). Full sweeps agree to within 0.004 %.

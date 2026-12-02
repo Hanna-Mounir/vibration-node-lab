@@ -153,7 +153,8 @@ def download(page, button_text, save_as, within=None, min_bytes=50):
 
 def export(page, index, save_prefix):
     """Open the n-th chart Export popover on the page and download the interactive chart and its data."""
-    pop = page.locator('[data-testid="stPopover"]').nth(index)
+    pops = [p for p in page.locator('[data-testid="stPopover"]').all() if p.is_visible()]
+    pop = pops[index]
     pop.scroll_into_view_if_needed()
     for label, ext, mn in [("Chart (interactive HTML)", "html", 2000), ("Data (CSV)", "csv", 20)]:
         b = page.get_by_role("button", name=label)
@@ -171,9 +172,9 @@ def theme_state(page, label):
     return s
 
 
-def step(fn, *a):
+def step(fn, *a, **k):
     try:
-        return fn(*a)
+        return fn(*a, **k)
     except Exception:
         fail(f"step {fn.__name__}{a[1:] if len(a) > 1 else ''}: " + traceback.format_exc()[-900:])
 
@@ -206,7 +207,7 @@ def run_light(br):
     step(tab, page, "Design requirements"); step(shot, page, "08_requirements")
     step(download, page, "Table (CSV)", "requirements.csv")
     # baseline + heavier proof mass
-    step(lambda pg: (pg.get_by_role("button", name="Set as baseline").click(), settle(pg)), page)
+    step(lambda pg: (pg.get_by_role("button", name="Pin", exact=True).click(), settle(pg)), page)
     step(slide, page, "Proof mass", "ArrowRight", 6); step(shot, page, "09_requirements_heavy_mass_vs_baseline")
     step(lambda pg: (pg.get_by_role("button", name="Clear", exact=True).click(), settle(pg)), page)
     step(select, page, "Start from", "ADXL345"); step(tab, page, "Calibration & statistics"); step(shot, page, "10_sensor_adxl_matched")

@@ -197,7 +197,7 @@ def sensor_sidebar() -> sm.SensorParams:
     c2.number_input("a max [g]", key="w_a_max", step=1.0)
     sb.markdown("#### 4 · Baseline")
     c1, c2 = sb.columns(2)
-    if c1.button("Set as baseline", icon=":material/push_pin:", width="stretch"):
+    if c1.button("Pin", icon=":material/push_pin:", width="stretch", help="Pin the current design as the baseline"):
         st.session_state["baseline"] = (current_params().as_dict(), sm.figures_of_merit(current_params()))
     if c2.button("Clear", icon=":material/close:", width="stretch"):
         st.session_state.pop("baseline", None)
