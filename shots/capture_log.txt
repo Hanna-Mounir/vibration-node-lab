@@ -1,0 +1,97 @@
+ok 01_home
+theme light start: {'native': 'light', 'attr': 'light', 'chartText': None, 'bg': 'rgb(243, 247, 251)'}
+HTTP 404 http://localhost:8501/sensor_lab/_stcore/health
+HTTP 404 http://localhost:8501/sensor_lab/_stcore/host-config
+ok 02_sensor_calibration
+download calibration.html: 17767 bytes
+download calibration.csv: 4609 bytes
+download calibration_statistics.csv: 578 bytes
+slider Error bars -> 3.0 (target 3.0)
+ok 03_calibration_errorbars
+ok 04_sweep_mass
+download sweep_mass.html: 13551 bytes
+download sweep_mass.csv: 2269 bytes
+ok 05_sweep_damping
+ok 06_sweep_bw
+ok 07_physics
+ok 08_requirements
+download requirements.csv: 393 bytes
+slider Proof mass -> 1.82 (target 1.82)
+ok 09_requirements_heavy_mass_vs_baseline
+ok 09b_sweep_vs_baseline
+ok 09c_physics_vs_baseline
+slider Proof mass -> 1.0 (target 1.0)
+ok 09d_sweep_mass_tradeoff
+ok 10_sensor_adxl_matched
+HTTP 404 http://localhost:8501/acquisition_lab/_stcore/health
+HTTP 404 http://localhost:8501/acquisition_lab/_stcore/host-config
+ok 11_acq_default
+download spectrum.html: 61612 bytes
+download spectrum.csv: 104789 bytes
+ok 12_acq_tape_transfer
+slider Unbalance -> 2.5 (target 2.5)
+ok 13_acq_loose_unbalance
+ok 14_acq_loose_time
+download adxl345_samples.html: 68456 bytes
+download adxl345_samples.csv: 722286 bytes
+ok 15_acq_results_table
+slider Unbalance -> 0.5 (target 0.5)
+slider Output data rate -> 400.0 (target 400)
+ok 16_acq_odr400
+slider Output data rate -> 3200.0 (target 3200)
+HTTP 404 http://localhost:8501/health_lab/_stcore/host-config
+HTTP 404 http://localhost:8501/health_lab/_stcore/health
+ok 17_health_w256_sev1
+ok 18_health_features
+ok 19_health_isolation_forest
+ok 20_health_demo
+ok 20b_health_window_study
+download sample_adxl345_recording.csv: 1256277 bytes
+ok 21_health_upload
+ok 22_health_classes
+slider Fault severity -> 0.3 (target 0.3)
+ok 23_health_w256_sev03
+slider Window length -> 64.0 (target 64)
+ok 24_health_w64_sev03
+HTTP 404 http://localhost:8501/self_test/_stcore/host-config
+HTTP 404 http://localhost:8501/self_test/_stcore/health
+ok 25_selftest_default
+slider Gain loss -> 30.0 (target 30)
+ok 26_selftest_gainloss30
+slider Gain loss -> 0.0 (target 0)
+ok 27_drift_tilt
+ok 28_drift_correction
+HTTP 404 http://localhost:8501/report/_stcore/host-config
+HTTP 404 http://localhost:8501/report/_stcore/health
+ok 29_report_page
+chip font probe: font="Exo 2", "Segoe UI", sans-serif | chain=span < span < span < div[tid=stMultiSelectTagsContainer] < div < div
+download vibration_node_design_report.html: 1243997 bytes
+download vibration_node_data.zip: 200226 bytes
+HTTP 404 http://localhost:8501/theory/_stcore/health
+HTTP 404 http://localhost:8501/theory/_stcore/host-config
+ok 30_theory
+HTTP 404 http://localhost:8501/sensor_lab/_stcore/host-config
+HTTP 404 http://localhost:8501/sensor_lab/_stcore/health
+theme after toggle -> dark: {'native': 'dark', 'attr': 'dark', 'chartText': 'rgb(220, 235, 250)', 'bg': 'rgb(5, 10, 20)'}
+ok d01_sensor_after_toggle
+theme dark after sidebar navigation: {'native': 'dark', 'attr': 'dark', 'chartText': 'rgb(220, 235, 250)', 'bg': 'rgb(5, 10, 20)'}
+ok d02_acq_dark
+HTTP 404 http://localhost:8501/health_lab/_stcore/host-config
+HTTP 404 http://localhost:8501/health_lab/_stcore/health
+theme dark after full reload: {'native': 'dark', 'attr': 'dark', 'chartText': 'rgb(68, 68, 68)', 'bg': 'rgb(5, 10, 20)'}
+toggle state after reload: True
+theme after toggle -> light (switch on: False): {'native': 'light', 'attr': 'light', 'chartText': 'rgb(255, 255, 255)', 'bg': 'rgb(243, 247, 251)'}
+ok d03_health_back_to_light
+console errors (light context): 16 ['Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)']
+theme dark device start: {'native': 'dark', 'attr': 'dark', 'chartText': None, 'bg': 'rgb(5, 10, 20)'}
+ok d10_home
+ok d11_sensor
+ok d12_acq
+ok d13_health
+ok d15_selftest
+ok d16_report
+ok d17_theory
+ok d18_sweeps
+ok d14_health_demo
+report rendered, plotly divs: 12
+SUMMARY: 0 failures

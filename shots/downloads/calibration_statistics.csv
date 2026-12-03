@@ -1,0 +1,12 @@
+Quantity,Value,Unit,How it is calculated
+Sensitivity S,292.2,mV/g,slope of the calibration curve
+Standard error of S,0.375,mV/g,from the regression
+Full-scale output,2338,mV,S × span
+Pooled standard deviation,1.136,mV,RMS of the level SDs
+Repeatability (±2σ),0.129,% FS,2 × max SD / FS
+Nonlinearity,0.888,% FS,max level-mean deviation from the line
+Resolution (1σ),3.89,mg,σ / S
+Limit of detection (3σ₀/S),10.2,mg,σ₀ = SD at the level nearest 0 g
+Signal-to-noise at full scale,66.3,dB,20 log(FS/σ)
+Dynamic range,56.7,dB,20 log(FS/3σ)
+R²,0.999641,,goodness of fit
