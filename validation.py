@@ -669,13 +669,13 @@ def test_plan() -> pd.DataFrame:
     """Procedure: what each test does, its input conditions and its pass criterion (fixed before running)."""
     P = [
         ("T1–T3", "Dynamics of the sensing element", "Integrate the equation of motion in time (RK4, 60 steps per period) for a "
-         "0.1 g sine at 76 frequencies, fit amplitude and phase over the last two periods", "Closed-form 2nd-order |H(f)|, "
+         "0.1 g sine at 77 frequencies, fit amplitude and phase over the last two periods", "Closed-form 2nd-order |H(f)|, "
          "f0 and f−3dB", "≤ 0.5 %"),
         ("T4", "Static calibration", "Virtual calibration at ±0.25 g (11 levels × 20 noisy readings), least-squares slope",
          "Closed-form sensitivity", "≤ 0.5 %"),
         ("T5–T6", "Thermal (Brownian) noise", "Langevin simulation of the proof mass (64 runs × 0.8 s); displacement variance "
          "and low-frequency spectrum", "Equipartition kT/k; closed-form Brownian floor", "≤ 2 % / ≤ 3 %"),
-        ("T7", "Spectral detection limit", "Sensor at rest through the full chain; r.m.s. of 24 × 1800 FFT lines",
+        ("T7", "Spectral detection limit", "Sensor at rest through the full chain; r.m.s. of 24 runs × 1857 FFT lines (50–1500 Hz)",
          "Heinzel et al. line noise; 1.34 mg", "≤ 5 %"),
         ("D1–D2", "ADXL345 noise", "Sensor at rest at 100–3200 Hz, 20 000 quantised samples each", "Datasheet noise, √2 per "
          "doubling", "≤ 10 %"),
