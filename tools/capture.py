@@ -300,6 +300,17 @@ def run_light(br):
     step(tab, page, "Temperature drift & tilt (A4)"); step(shot, page, "27_drift_tilt")
     step(tab, page, "Drift-correction methods"); step(shot, page, "28_drift_correction")
 
+    # ---- Prototype & Testing (Milestone 4)
+    go(page, "testing"); settle(page, timeout=900); step(shot, page, "m4_01_demonstration")
+    step(export, page, 0, "m4_demonstration")
+    for i, (t, name) in enumerate([("Test procedure", "m4_02_procedure"), ("Results", "m4_03_results"), ("Plots", "m4_04_plots"),
+                                   ("Bench measurement", "m4_05_bench"), ("Data sheet", "m4_06_datasheet"),
+                                   ("Discussion & limits", "m4_07_discussion"), ("Downloads", "m4_08_downloads")]):
+        step(tab, page, t); step(shot, page, name)
+    step(download, page, "M4 test report (HTML)", "vibration_node_M4_test_report.html", min_bytes=20000)
+    step(download, page, "Test results (CSV)", "vibration_node_M4_test_results.csv", min_bytes=500)
+    step(download, page, "All test data (ZIP)", "vibration_node_M4_test_data.zip", min_bytes=5000)
+
     # ---- Report
     go(page, "report"); step(shot, page, "29_report_page")
     step(lambda pg: log("chip font probe:", pg.evaluate(CHIP_PROBE)), page)
@@ -344,10 +355,12 @@ def run_dark(br):
         fail("dark device: app did not start dark")
     step(shot, page, "d10_home")
     for path, name in [("sensor_lab", "d11_sensor"), ("acquisition_lab", "d12_acq"), ("health_lab", "d13_health"),
-                       ("self_test", "d15_selftest"), ("report", "d16_report"), ("theory", "d17_theory")]:
+                       ("self_test", "d15_selftest"), ("testing", "d19_testing"), ("report", "d16_report"), ("theory", "d17_theory")]:
         go(page, path); step(shot, page, name)
     go(page, "sensor_lab"); step(tab, page, "Parameter study"); step(shot, page, "d18_sweeps")
     go(page, "health_lab"); step(tab, page, "Gated decision on a demo stream"); step(shot, page, "d14_health_demo")
+    go(page, "testing"); step(tab, page, "Plots"); step(shot, page, "d20_testing_plots")
+    step(tab, page, "Data sheet"); step(shot, page, "d21_testing_datasheet")
     ctx.close()
 
 
@@ -356,13 +369,16 @@ with sync_playwright() as p:
     run_light(br)
     run_dark(br)
     # render the downloaded HTML report for a visual check
-    rp = os.path.abspath("shots/downloads/vibration_node_design_report.html")
-    if os.path.exists(rp):
-        pg = br.new_page(viewport={"width": 1200, "height": 1000}, device_scale_factor=1.25)
-        pg.goto("file://" + rp)
-        time.sleep(6)
-        pg.screenshot(path="shots/31_downloaded_report.png", full_page=True)
-        log("report rendered, plotly divs:", pg.locator(".plotly-graph-div").count())
+    for fn, out in (("vibration_node_design_report.html", "31_downloaded_report"),
+                    ("vibration_node_M4_test_report.html", "m4_09_downloaded_test_report")):
+        rp = os.path.abspath("shots/downloads/" + fn)
+        if os.path.exists(rp):
+            pg = br.new_page(viewport={"width": 1200, "height": 1000}, device_scale_factor=1.25)
+            pg.goto("file://" + rp)
+            time.sleep(6)
+            pg.screenshot(path=f"shots/{out}.png", full_page=True)
+            log(f"{fn} rendered, plotly divs:", pg.locator(".plotly-graph-div").count())
+            pg.close()
     br.close()
 
 log(f"SUMMARY: {len(FAILS)} failures")

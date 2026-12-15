@@ -190,3 +190,82 @@ def data_bundle(p, acq_cfg, health_cfg, st_cfg, models_fn) -> bytes:
     _, df = figs.fig_drift(s)
     files["selftest/offset_drift.csv"] = figs.csv_bytes(df)
     return figs.zip_bytes(files)
+
+
+# ============================================================================================ Milestone 4
+def build_m4(res: dict, team="Hanna Mounir · Omar Hossam · Youssef Abdelkhalek") -> str:
+    """Standalone HTML test report of the Prototype & Testing page."""
+    import validation as va
+    import figs_val as fv
+    F = _Figs()
+    now = _dt.datetime.now().strftime("%d %b %Y, %H:%M")
+    df = res["table"]
+    s = va.summary(res)
+    b = res["bench"]
+    cv = res["demo"]
+    parts = [f"""<!doctype html><html><head><meta charset="utf-8"><title>Vibration Node Lab — Milestone 4 test report</title>
+<style>{CSS}</style></head><body><div class="wrap">
+<div class="hero"><div class="k">Sensing Technology Design Project · Milestone 4 — Prototype &amp; Testing</div>
+<h1>Self-validating vibration node — test report</h1>
+<p>Validated simulation (Vibration Node Lab) with a bench check of the real ADXL345 + ESP32 data path · {html.escape(team)} · {now}</p>
+<button class="btn" onclick="window.print()">Print / save as PDF</button></div>"""]
+    parts.append(_cards([("Tests passed", f"{s['n_pass']} / {s['n_tests']}", ""),
+                         ("Requirements met", f"{len(s['req_met'])} / {len(s['req_ids'])}", "R1–R8"),
+                         ("False machine alarms", f"{s['fa_m4']}", f"of {s['n_sens']} windows"),
+                         ("Conventional node", f"{s['fa_conv']}", "false alarm windows"),
+                         ("Lost samples (bench)", f"{b['fifo_full'] + b['bad_frames']}" if b else "—",
+                          f"of {b['n']}" if b else "")]))
+    parts.append("<h2>1 · Demonstration</h2><p>One plant sequence (healthy → unbalance → loose mount → healthy → gain loss → "
+                 "looseness) seen by a conventional vibration-level node and by our node.</p>")
+    fg, _ = fv.fig_demo(cv)
+    c, o = cv["conventional"], cv["ours"]
+    parts.append(F(fg, f"Conventional node: {c['false_alarm']} of {cv['n_sensor']} sensor/mount-fault windows shown as a machine "
+                       f"alarm. Our node: {o['false_alarm']}; it reports “check sensor” in "
+                       f"{o['check_sensor'] / cv['n_sensor'] * 100:.0f} % of them."))
+    parts.append("<h2>2 · Test procedure</h2>" + _tbl(va.test_plan()))
+    parts.append("<h2>3 · Results</h2>")
+    for grp in ("Theory", "Datasheet", "Standard", "Requirement", "Measured"):
+        part = df[df.Group == grp]
+        if len(part):
+            t = part[["ID", "Test", "Conditions", "Reference", "Predicted", "Result", "Unit", "Error", "Passed"]].copy()
+            t["Passed"] = np.where(t.Passed, "pass", "fail")
+            t = t.rename(columns={"Reference": "Compared with", "Predicted": "Predicted / target", "Passed": "Verdict"})
+            parts.append(f"<h3>{grp}</h3>" + _tbl(t))
+    parts.append("<h2>4 · Plots</h2>")
+    for fg, cap in ((fv.fig_freq(res["ode"])[0], "Time-domain integration of the equation of motion against the closed form."),
+                    (fv.fig_brownian(res["br"])[0], "Langevin simulation of the thermal noise against the closed-form Brownian floor."),
+                    (fv.fig_adxl(res["nz"])[0], "ADXL345 noise of the simulated sensor against the datasheet."),
+                    (fv.fig_iso(res["iso_sweep"], res["iso"], res["vn"])[0], "Velocity read by the node against the injected velocity."),
+                    (fv.fig_gates(res["gates"])[0], "False machine alarms of the conventional node and of the two gates.")):
+        parts.append(F(fg, cap))
+    if b:
+        parts.append("<h3>Bench recording</h3>" + F(fv.fig_bench(b)[0], "Real ADXL345 on the breadboard next to the fan at 100 % PWM; the fan 1× is not resolved because the sensor was not mounted."))
+    parts.append("<h2>5 · Data sheet</h2><p class='note'>Basis: Measured = bench recording of our hardware; Simulated = this "
+                 "application, validated by the tests; Assumed = not yet verified; Datasheet = ADXL345 / ESP32 values.</p>"
+                 + _tbl(va.datasheet(res)))
+    parts.append("<h2>6 · Discussion and limitations</h2>" + "".join(f"<p><b>{html.escape(t)}.</b> {html.escape(x)}</p>"
+                                                                   for t, x in va.limitations(res)))
+    parts.append('<div class="foot">VIBRATION NODE LAB · MILESTONE 4 TEST REPORT · SENSING TECHNOLOGY DESIGN PROJECT · GUC</div>'
+                 "</div></body></html>")
+    return "".join(parts)
+
+
+def m4_bundle(res: dict) -> bytes:
+    import validation as va
+    import figs_val as fv
+    files = {"M4_test_results.csv": figs.csv_bytes(res["table"]), "M4_datasheet.csv": figs.csv_bytes(va.datasheet(res)),
+             "M4_test_plan.csv": figs.csv_bytes(va.test_plan()), "M4_gate_study.csv": figs.csv_bytes(res["gates"]),
+             "plots/T1-T3_frequency_response.csv": figs.csv_bytes(fv.fig_freq(res["ode"])[1]),
+             "plots/T5-T6_brownian_noise.csv": figs.csv_bytes(fv.fig_brownian(res["br"])[1]),
+             "plots/D1-D2_adxl345_noise.csv": figs.csv_bytes(fv.fig_adxl(res["nz"])[1]),
+             "plots/S1-S2_iso_velocity_sweep.csv": figs.csv_bytes(fv.fig_iso(res["iso_sweep"], res["iso"], res["vn"])[1]),
+             "plots/S1-S2_iso_test_points.csv": figs.csv_bytes(res["iso"]),
+             "plots/D3_selftest_cases.csv": figs.csv_bytes(res["stc"]),
+             "plots/R4_tilt.csv": figs.csv_bytes(res["r4"]),
+             "plots/R5_drift_correction.csv": figs.csv_bytes(res["dc"]["table"]),
+             "demonstration/decisions_per_window.csv": figs.csv_bytes(fv.fig_demo(res["demo"])[1])}
+    if res["bench"]:
+        files["bench/bench_spectrum.csv"] = figs.csv_bytes(fv.fig_bench(res["bench"])[1])
+        files["bench/bench_A8_fan_pwm100.csv"] = open(va.BENCH_CSV, "rb").read()
+        files["bench/bench_A8_fan_pwm100.json"] = open(va.BENCH_JSON, "rb").read()
+    return figs.zip_bytes(files)

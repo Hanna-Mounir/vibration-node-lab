@@ -2,7 +2,7 @@ name: app-screenshots (headless test + capture)
 on:
   push:
     branches: [main]
-    paths: ["app.py", "ui.py", "figs.py", "report.py", "sensor_model.py", "signal_model.py", "health.py", "tools/capture.py", ".streamlit/config.toml", ".github/workflows/screenshots.yml"]
+    paths: ["app.py", "ui.py", "figs.py", "report.py", "sensor_model.py", "signal_model.py", "health.py", "validation.py", "figs_val.py", "data/**", "tools/capture.py", ".streamlit/config.toml", ".github/workflows/screenshots.yml"]
   workflow_dispatch:
 permissions:
   contents: write

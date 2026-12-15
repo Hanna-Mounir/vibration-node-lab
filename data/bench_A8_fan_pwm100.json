@@ -1,0 +1,16 @@
+{
+  "started": "2026-12-14T05:34:46",
+  "pwm_percent": 100,
+  "settle_s": 10.0,
+  "range_g": 8,
+  "label": "A8_first",
+  "samples": 31268,
+  "duration_s": 10.039,
+  "rate_hz_measured": 3114.71,
+  "fifo_full_events": 0,
+  "bad_frames": 0,
+  "lost_samples_likely": false,
+  "mean_rpm": 1638.2,
+  "mean_temp_c": -127.0,
+  "marks_s": []
+}

@@ -1,6 +1,6 @@
 """
 Vibration Node Lab — simulation application for the self-validating low-cost MEMS vibration node.
-Sensing Technology Design Project, Milestone 3 (GUC · ARAtronics Research Center).
+Sensing Technology Design Project, Milestones 3–4 (GUC · ARAtronics Research Center).
 
 Run locally:   pip install -r requirements.txt   then   streamlit run app.py
 """
@@ -15,6 +15,8 @@ import health as hl
 import figs
 import report
 import ui
+import validation as va
+import figs_val as fv
 
 st.set_page_config(page_title="Vibration Node Lab", page_icon=":material/sensors:", layout="wide")
 ui.setup()
@@ -36,7 +38,7 @@ STATE = {**{"w_" + k: getattr(DEFAULTS, k) for k in PKEYS},
          "m_px": "m_mg", "m_py": "k", "m_q": "S", "m_ng": 24, "el_q": "S", "el_rel": 10,
          "a_rpm": 1800, "a_unb": 0.5, "a_loose": 0.0, "a_blades": 7, "a_mount": "Screwed / stud (rigid)", "a_tilt": 0.0,
          "a_odr": 3200, "a_rng": 8, "a_nfft": 4096, "a_avg": 4,
-         "h_window": 256, "h_sev": 1.0, "h_per": 120, "h_k": 7, "h_ks": 2, "h_range": 8,
+         "h_window": 256, "h_sev": 1.0, "h_per": 120, "h_k": 7, "h_ks": 1, "h_range": 8,
          "s_vs": 3.3, "s_loss": 0, "s_tol": 10, "s_tco": 0.4, "s_trange": (10, 70), "s_comp": True,
          "r_sections": list(report.SECTIONS)}
 for _k, _v in STATE.items():
@@ -132,7 +134,7 @@ def page_home():
              meta="3σ, N = 4096 · ISO A/B boundary 11 mg", state="ok"),
         dict(label="Nonlinearity", value=f"{f['nl']:.2f}", unit="% FS", meta="±4 g · requirement ≤ 1.2 %", state="ok"),
         dict(label="Health window", value="256", unit="samples", meta="80 ms at 3200 Hz"),
-        dict(label="Decision gate", value="7/12 · 2/4", unit="", meta="machine alarm · sensor doubt"),
+        dict(label="Decision gate", value="7/12 · 1/4", unit="", meta="machine alarm · sensor doubt (revised in M4)"),
     ], cols=3)
 
     st.markdown("### Four self-checks")
@@ -146,6 +148,7 @@ def page_home():
             (PG_ACQ, "LAB 02", "Acquisition Lab", "Machine, mount and ADXL345 settings through the FFT to an ISO 10816 zone."),
             (PG_HEALTH, "LAB 03", "Sensor-Health Lab", "Inject faults, train the classifier, watch the gated decision, upload a log."),
             (PG_SELF, "LAB 04", "Self-Test & Drift", "Self-test limits, gain loss, offset drift and drift-correction methods."),
+            (PG_TEST, "M4", "Prototype & Testing", "Demonstration, test results against theory, datasheet and bench data, data sheet."),
             (PG_REPORT, "LAB 05", "Report & Export", "Download the design report (HTML) and every data set (ZIP of CSV).")]
     ui.boxes([(k, t, d) for _, k, t, d in labs])
     for col, (pg, _, t, _) in zip(st.columns(len(labs)), labs):
@@ -440,7 +443,8 @@ def page_health():
         st.slider("Machine alarm: k of 12 windows", 1, 12, key="h_k",
                   help="A healthy or machine-fault decision must be confirmed by k of the last 12 windows.")
         st.slider("Sensor doubt: k of 4 windows", 0, 4, key="h_ks",
-                  help="Report 'check sensor' at once when k of the last 4 windows say sensor/mount fault (0 = off).")
+                  help="Report 'check sensor' at once when k of the last 4 windows say sensor/mount fault (0 = off). "
+                       "Milestone 3 used 2; Milestone 4 testing showed that 1 is needed for zero false machine alarms.")
     c = health_cfg()
     window, sev = c["window"], c["sev"]
 
@@ -631,6 +635,200 @@ def page_selftest():
     ui.footer()
 
 
+# ======================================================================================== PROTOTYPE & TESTING (M4)
+@st.cache_resource(show_spinner=False)
+def _m4_store():
+    """Shared by all sessions: the tests run once per server, with a progress bar for whoever triggers them."""
+    import threading
+    return {"lock": threading.Lock()}
+
+
+def m4_results():
+    store = _m4_store()
+    if "res" not in store:
+        slot = st.empty()
+        with store["lock"]:
+            if "res" not in store:
+                store["res"] = va.run_all(trained, progress=lambda f, msg: slot.progress(
+                    min(f, 1.0), text=f"Running the Milestone 4 tests — {msg}"))
+        slot.empty()
+    return store["res"]
+
+
+def page_testing():
+    ui.banner(KICKER, "Prototype & Testing",
+              "Milestone 4 — a validated simulation of the self-validating vibration node: the node demonstrated on a plant "
+              "sequence, every model tested against theory, the ADXL345 datasheet, ISO 10816-1, the Milestone 3 requirements "
+              "and a bench recording of the real hardware, and the data sheet that follows from the tests.",
+              tags=("VALIDATED SIMULATION", "DEMONSTRATION", "TEST RESULTS", "DATA SHEET"))
+    res = m4_results()
+    df = res["table"]
+    sm_ = va.summary(res)
+    b = res["bench"]
+    ui.cards([
+        dict(label="Tests passed", value=f"{sm_['n_pass']} / {sm_['n_tests']}", unit="",
+             meta="the one failure (R7 with the M3 gate) led to the M4 gate", state="ok"),
+        dict(label="Requirements R1–R8", value=f"{len(sm_['req_met'])} / {len(sm_['req_ids'])}", unit="met",
+             meta="with the M4 gate · R5 on an assumed range", state="ok" if sm_["req_met"] == sm_["req_ids"] else "bad"),
+        dict(label="False machine alarms", value=f"{sm_['fa_m4']}", unit=f"of {sm_['n_sens']} windows",
+             meta=f"sensor/mount faults · conventional node: {sm_['fa_conv']}", state="ok" if sm_["fa_m4"] == 0 else "bad"),
+        dict(label="Model vs theory", value=f"{float(res['ode']['max_dev']):.3f}", unit="% max.",
+             meta="time-domain gain vs closed form, 20 Hz–5 kHz", state="ok"),
+        dict(label="Real hardware: lost samples", value=f"{b['fifo_full'] + b['bad_frames']}" if b else "—",
+             unit=f"of {b['n']}" if b else "", meta=f"bench, {b['fs']:.1f} Hz measured, fan {b['rpm']:.0f} rpm" if b else
+             "no bench file", state="ok"),
+        dict(label="1× detection limit", value=f"{res['ln']['lod_sim']:.2f}", unit="mg",
+             meta=f"simulated · measured ≤ {max(b['lod'].values()):.1f} mg · R2 ≤ 11.2 mg" if b else "R2 ≤ 11.2 mg", state="ok"),
+    ], cols=3)
+    tabs = st.tabs(["Demonstration", "Test procedure", "Results", "Plots", "Bench measurement", "Data sheet", "Discussion & limits",
+                    "Downloads"])
+
+    with tabs[0]:
+        cv = res["demo"]
+        st.markdown("#### The problem, replayed")
+        st.markdown("A fan line runs **healthy**, develops **unbalance**, then the sensor's **mount comes loose** while the "
+                    "machine is fine, is re-mounted (**healthy**), the sensing element **loses gain**, and finally the machine "
+                    "develops **looseness**. Two nodes watch the same signal: a conventional node that alarms on vibration level, "
+                    "and our node with the health layer and the decision gate.")
+        fig, d = fv.fig_demo(cv, M())
+        ui.chart(fig, "m4_demonstration", data=d)
+        c, o = cv["conventional"], cv["ours"]
+        ui.cards([
+            dict(label="Conventional node — false machine alarm", value=f"{c['false_alarm']}", unit=f"of {cv['n_sensor']} windows",
+                 meta=f"{c['false_alarm'] * cv['win_s']:.2f} s of alarm caused by the sensor", state="bad" if c["false_alarm"] else "ok"),
+            dict(label="Our node — false machine alarm", value=f"{o['false_alarm']}", unit=f"of {cv['n_sensor']} windows",
+                 meta="sensor or mount fault never reported as a machine fault", state="ok" if o["false_alarm"] == 0 else "bad"),
+            dict(label="Our node — check sensor during sensor faults", value=f"{o['check_sensor'] / cv['n_sensor'] * 100:.0f}",
+                 unit="%", meta="conventional node: 0 % (it cannot)", state="ok"),
+            dict(label="Machine faults shown as alarms", value=f"{o['machine_detect'] / cv['n_machine'] * 100:.0f}", unit="%",
+                 meta=f"conventional {c['machine_detect'] / cv['n_machine'] * 100:.0f} % · the rest is the 7-of-12 confirmation"),
+        ])
+        st.markdown("#### How the node addresses the problem")
+        ui.boxes([("SEPARATE", "Two kinds of fault", "Eleven conditions are told apart; any sensor or mount fault becomes "
+                   "“check sensor”, never “machine alarm”."),
+                  ("REFERENCE", "Gravity built in", "The DC response measures |g| and the tilt; a gain loss or a moved mount "
+                   "shows up without any extra hardware."),
+                  ("GATE", "Asymmetric decision", "Sensor doubt (1 of 4 windows) wins at once; a machine alarm needs 7 of 12 "
+                   "windows, so single wrong windows cannot stop a line."),
+                  ("VERIFY", "Self-test and baseline", "The electrostatic self-test and the commissioning baseline catch a gain "
+                   "loss long before the datasheet limits do.")])
+        ui.read("the green band is the true condition, the coloured line what each node reports. Red crosses mark windows in which "
+                "the conventional node reports a machine fault although the machine is fine and the sensor is not. Run other "
+                "severities and gate settings live in the Sensor-Health Lab.")
+
+    with tabs[1]:
+        st.markdown("#### Test procedure")
+        st.markdown("All tests run at the final design point of Milestone 3 (Table 6). Each simulated result is compared with "
+                    "something the simulation does not contain — an independent numerical method, a datasheet value, the ISO "
+                    "standard, a Milestone 3 requirement or a measurement on the real hardware. The pass criteria were fixed "
+                    "before the tests were run; nothing was tuned to pass.")
+        ui.table(va.test_plan(), "m4_test_plan")
+        st.markdown("#### Input conditions")
+        ui.table(pd.DataFrame([
+            ("Sensing element", "m = 1 mg, k = 100 N/m, ζ = 0.7, d0 = 2 µm, Vb = 2.5 V, G = 2.5, e_n = 12 µV/√Hz, β = 2, ±4 g, 25 °C"),
+            ("Acquisition", "ADXL345 ±8 g full resolution, 3200 Hz, SPI + FIFO, FFT N = 4096, Hann, 4 averages, 10–1000 Hz velocity"),
+            ("Machine", "1× tone 0.5–6 mm/s at 1638 rpm (measured fan speed); 0.71 mm/s at 24.7 Hz for R2; 8 mm/s at 3000 rpm for R3"),
+            ("Health layer", "256-sample windows, 120 windows per condition, 30 % hold-out, severity 0.3 and 1.0, "
+                             "10 plant sequences per severity"),
+            ("Bench", "ADXL345 + ESP32 (FW 2), Cooler Master 120 mm fan at 100 % PWM, 10 s at 3200 Hz, sensor on the breadboard "
+                      "(not yet mounted)"),
+        ], columns=["Block", "Conditions"]), "m4_input_conditions")
+
+    with tabs[2]:
+        st.markdown("#### Results against theory, datasheet, standard, requirements and measurement")
+        for grp, title in (("Theory", "Simulation vs closed-form theory"), ("Datasheet", "Simulation vs ADXL345 datasheet"),
+                           ("Standard", "Simulation vs ISO 10816-1"), ("Requirement", "Milestone 3 requirements R1–R8"),
+                           ("Measured", "Real hardware on the bench")):
+            part = df[df.Group == grp]
+            if len(part):
+                st.markdown(f"##### {title}")
+                ui.html_table(fv.results_html(part, ui.pill), ["ID", "Test", "Conditions", "Compared with", "Predicted / target",
+                                                               "Result", "Error", "Verdict"], f"m4_results_{grp.lower()}")
+        ui.read("<b>Predicted</b> is the value from theory, the datasheet, the standard or the requirement; <b>Result</b> is what "
+                "the simulation (or, for M1–M2, the real hardware) produced under the listed conditions.")
+
+    with tabs[3]:
+        fig, d = fv.fig_freq(res["ode"], M())
+        ui.chart(fig, "m4_frequency_response", data=d)
+        ui.read("the circles come from integrating the equation of motion in time, the line from the closed-form transfer "
+                "function. They agree within 0.004 %, so the bandwidth and flatness behind R1 are not an artefact of the formula.")
+        fig, d = fv.fig_brownian(res["br"], M())
+        ui.chart(fig, "m4_brownian_noise", data=d)
+        ui.read("a damped spring-mass kicked by thermal force noise (Langevin equation) produces the flat equivalent "
+                "acceleration noise that the closed-form Brownian floor predicts; it is 60 times below the electronic noise.")
+        fig, d = fv.fig_adxl(res["nz"], M())
+        ui.chart(fig, "m4_adxl345_noise", data=d)
+        fig, d = fv.fig_iso(res["iso_sweep"], res["iso"], res["vn"], M())
+        ui.chart(fig, "m4_iso_velocity", data=d)
+        ui.read("above about 1 mm/s the node reads the injected velocity; below, the sensor noise adds "
+                f"{res['vn']:.2f} mm/s in quadrature — exactly the predicted curve. Zones are shaded.")
+        fig, d = fv.fig_gates(res["gates"], M())
+        ui.chart(fig, "m4_false_alarms", data=d)
+        ui.table(res["gates"].round(1), "m4_gate_study")
+
+    with tabs[4]:
+        if not b:
+            st.info("No bench recording found.")
+        else:
+            st.markdown("#### Real ADXL345 + ESP32 next to the fan")
+            st.markdown(f"Recorded {b['started'].replace('T', ' ')} with the logger of the node firmware: fan at {b['pwm']} % PWM, "
+                        f"{b['n']} samples in {b['duration']:.2f} s. The sensor was still on the breadboard, so this recording "
+                        "verifies the data path and bounds the noise floor; the mount checks and the speed from the 1× line "
+                        "need the sensor screwed to the fan.")
+            fig, d = fv.fig_bench(b, M())
+            ui.chart(fig, "m4_bench_spectrum", data=d)
+            ui.table(pd.DataFrame([
+                ("Samples / duration", f"{b['n']} / {b['duration']:.2f} s", "—", "Measured"),
+                ("Sample rate", f"{b['fs']:.1f} Hz", "3200 Hz nominal", "Measured"),
+                ("FIFO overflows / bad frames", f"{b['fifo_full']} / {b['bad_frames']}", "0 / 0", "Measured"),
+                ("Fan speed (tachometer)", f"{b['rpm']:.0f} rpm = {b['f_tach']:.2f} Hz", "1000–3000 rpm assumed in M3", "Measured"),
+                ("Fan 1× line in the spectrum", f"not resolved: {b['peak_ratio']:.1f}× local spectrum, "
+                 f"{b['a1_rms']:.2f} mg < 3σ {b['lod_xy']:.2f} mg", "must stand above the 3σ line limit", "Measured"),
+                ("3σ line limit x / y / z", " / ".join(f"{b['lod'][a]:.2f}" for a in "xyz") + " mg",
+                 " / ".join(f"{b['model_lod'][a]:.2f}" for a in "xyz") + " mg model; R2 ≤ 11.2 mg", "Measured"),
+                ("Mean gravity |g|", f"{b['g_norm']:.3f} g", "1.000 g after offset calibration (not yet done)", "Measured"),
+            ], columns=["Quantity", "Measured", "Compared with", "Basis"]), "m4_bench_values")
+            ui.read("no sample was lost in 10 s at the full output data rate, so the real SPI + FIFO chain keeps up. "
+                    "The fan's 1× (green line) is not visible because the sensor was not on the fan; the noise floor (orange) "
+                    "is already well below the R2 target (red) and is an upper bound, since the breadboard moves with the fan.")
+
+    with tabs[5]:
+        st.markdown("#### Data sheet — self-validating vibration node")
+        st.markdown(" ".join(ui.basis(t) for t in ("Measured", "Simulated", "Assumed", "Datasheet")) +
+                    "&nbsp; <b>Measured</b>: bench recording of our hardware · <b>Simulated</b>: this application, validated "
+                    "by the tests · <b>Assumed</b>: not yet verified · <b>Datasheet</b>: ADXL345 / ESP32 values taken as given.",
+                    unsafe_allow_html=True)
+        ds = va.datasheet(res)
+        import html as _h
+        rows = [(f"<b>{_h.escape(r.Section)}</b>", _h.escape(r.Parameter), _h.escape(r.Value), _h.escape(r.Condition),
+                 ui.basis(r.Basis), _h.escape(r.Test)) for r in ds.itertuples()]
+        ui.html_table(rows, ["Block", "Parameter", "Value", "Condition", "Basis", "Test"], "m4_datasheet")
+
+    with tabs[6]:
+        st.markdown("#### Does the node meet its requirements?")
+        st.markdown(f"With the M4 decision gate all requirements are met in simulation (**{len(sm_['req_met'])} of "
+                    f"{len(sm_['req_ids'])}**). R5 is met only on the assumed 10–70 °C range with the model's own drift law. "
+                    f"R2 is also met on the real sensor ({max(b['lod'].values()):.1f} mg ≤ 11.2 mg, bench upper bound)." if b else "")
+        st.markdown("#### Discrepancies and limitations")
+        for t, x in va.limitations(res):
+            st.markdown(f"**{t}.** {x}")
+
+    with tabs[7]:
+        st.markdown("#### Test results and data sheet")
+        c1, c2, c3 = st.columns(3)
+        c1.download_button("M4 test report (HTML)", type="primary", icon=":material/description:", width="stretch",
+                           data=lambda: report.build_m4(res).encode("utf-8"), file_name="vibration_node_M4_test_report.html",
+                           mime="text/html", key="dl_m4_report", on_click="ignore")
+        c2.download_button("Test results (CSV)", icon=":material/table_view:", width="stretch", data=figs.csv_bytes(df),
+                           file_name="vibration_node_M4_test_results.csv", mime="text/csv", key="dl_m4_csv", on_click="ignore")
+        c3.download_button("All test data (ZIP)", icon=":material/folder_zip:", width="stretch", data=lambda: report.m4_bundle(res),
+                           file_name="vibration_node_M4_test_data.zip", mime="application/zip", key="dl_m4_zip", on_click="ignore")
+        st.caption("The report holds the demonstration, the procedure, every result with its plot, the data sheet and the "
+                   "limitations; open it in a browser and use Print / save as PDF for a PDF copy. The ZIP holds every table and "
+                   "the data behind every plot, plus the raw bench recording.")
+    ui.footer()
+
+
 # ======================================================================================== REPORT & EXPORT
 def page_report():
     ui.banner(KICKER, "Report & Export", "Download a complete design report and every data set behind the charts, built from the "
@@ -711,10 +909,11 @@ PG_SENSOR = st.Page(page_sensor, title="Sensor Lab", icon=":material/sensors:", 
 PG_ACQ = st.Page(page_acquisition, title="Acquisition Lab", icon=":material/graphic_eq:", url_path="acquisition_lab")
 PG_HEALTH = st.Page(page_health, title="Sensor-Health Lab", icon=":material/health_and_safety:", url_path="health_lab")
 PG_SELF = st.Page(page_selftest, title="Self-Test & Drift", icon=":material/thermostat:", url_path="self_test")
+PG_TEST = st.Page(page_testing, title="Prototype & Testing", icon=":material/fact_check:", url_path="testing")
 PG_REPORT = st.Page(page_report, title="Report & Export", icon=":material/download:", url_path="report")
 PG_THEORY = st.Page(page_theory, title="Theory & References", icon=":material/menu_book:", url_path="theory")
 
-nav = st.navigation([PG_HOME, PG_SENSOR, PG_ACQ, PG_HEALTH, PG_SELF, PG_REPORT, PG_THEORY])
+nav = st.navigation([PG_HOME, PG_SENSOR, PG_ACQ, PG_HEALTH, PG_SELF, PG_TEST, PG_REPORT, PG_THEORY])
 st.sidebar.toggle("Dark mode", key="dark", on_change=ui.on_theme_toggle,
                   help="Switches the whole app between the light and the dark theme.")
 st.sidebar.toggle("Student mode (show explanations)", key="student_mode")

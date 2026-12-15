@@ -135,6 +135,13 @@ h3::before, h4::before {{ content: ""; display: inline-block; width: 8px; height
   letter-spacing: .06em; text-transform: uppercase; }}
 .vn-pill.ok {{ background: var(--vn-okbg); color: var(--vn-ok); border: 1px solid var(--vn-ok); }}
 .vn-pill.bad {{ background: var(--vn-badbg); color: var(--vn-bad); border: 1px solid var(--vn-bad); }}
+.vn-basis {{ display: inline-block; padding: 1px 8px; border-radius: 2px; font-family: {MONO}; font-size: .70rem; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; border: 1px solid currentColor; }}
+.vn-basis.measured {{ color: var(--vn-ok); background: var(--vn-okbg); }}
+.vn-basis.simulated {{ color: var(--vn-accent); background: var(--vn-alt); }}
+.vn-basis.assumed {{ color: var(--vn-warn); background: rgba(180,83,9,0.08); }}
+.vn-basis.datasheet {{ color: var(--vn-accent2); background: rgba(109,40,217,0.07); }}
+.vn-table td.num {{ font-family: {MONO}; font-size: .84rem; white-space: nowrap; }}
 .vn-foot {{ font-family: {MONO}; color: var(--vn-faint); font-size: .72rem; letter-spacing: .06em; margin-top: 26px;
   border-top: 1px solid var(--vn-border); padding-top: 8px; }}
 .vn-table {{ width: 100%; border-collapse: collapse; font-size: .92rem; border: 1px solid var(--vn-border); }}
@@ -307,6 +314,12 @@ def read(text: str):
 
 def pill(ok: bool, yes="met", no="not met"):
     return f'<span class="vn-pill {"ok" if ok else "bad"}">{yes if ok else no}</span>'
+
+
+def basis(tag: str) -> str:
+    """Coloured badge for Measured / Simulated / Assumed / Datasheet."""
+    key = tag.split()[0].lower()
+    return f'<span class="vn-basis {html.escape(key)}">{html.escape(tag)}</span>'
 
 
 def footer():

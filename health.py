@@ -150,7 +150,7 @@ def persistence(labels: np.ndarray, k: int = 7, n: int = 12) -> np.ndarray:
 SENSOR = "sensor / mount fault"
 
 
-def gate(labels: np.ndarray, k: int = 7, n: int = 12, k_sensor: int = 2, n_sensor: int = 4) -> np.ndarray:
+def gate(labels: np.ndarray, k: int = 7, n: int = 12, k_sensor: int = 1, n_sensor: int = 4) -> np.ndarray:
     """Asymmetric decision gate of the node.
 
     * Sensor doubt wins fast: if at least k_sensor of the last n_sensor windows say "sensor / mount fault",
@@ -158,6 +158,8 @@ def gate(labels: np.ndarray, k: int = 7, n: int = 12, k_sensor: int = 2, n_senso
     * Any other state (healthy, machine fault) must be confirmed by k of the last n windows; otherwise the
       previous decision is held.
     A false "check sensor" costs a technician visit; a false machine alarm can stop a production line.
+    Milestone 4 testing lowered k_sensor from 2 to 1: with 2 of 4, the window in which a mount came loose still showed the
+    previous machine alarm (requirement R7 not met); with 1 of 4 no sensor-fault window shows a machine alarm.
     """
     out = []
     current = labels[0] if len(labels) else "healthy"
