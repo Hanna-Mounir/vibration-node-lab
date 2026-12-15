@@ -1,0 +1,145 @@
+window,time (s),true condition,true group,conventional node,our node (M4 gate),our node (M3 gate)
+0,0.04,healthy,healthy,healthy,healthy,healthy
+1,0.12,healthy,healthy,healthy,healthy,healthy
+2,0.2,healthy,healthy,healthy,healthy,healthy
+3,0.28,healthy,healthy,healthy,healthy,healthy
+4,0.36,healthy,healthy,healthy,healthy,healthy
+5,0.44,healthy,healthy,healthy,healthy,healthy
+6,0.52,healthy,healthy,healthy,healthy,healthy
+7,0.6,healthy,healthy,healthy,healthy,healthy
+8,0.68,healthy,healthy,healthy,healthy,healthy
+9,0.76,healthy,healthy,healthy,healthy,healthy
+10,0.84,healthy,healthy,healthy,healthy,healthy
+11,0.92,healthy,healthy,healthy,healthy,healthy
+12,1.0,healthy,healthy,healthy,healthy,healthy
+13,1.08,healthy,healthy,healthy,healthy,healthy
+14,1.16,healthy,healthy,healthy,healthy,healthy
+15,1.24,healthy,healthy,healthy,healthy,healthy
+16,1.32,healthy,healthy,healthy,healthy,healthy
+17,1.4,healthy,healthy,healthy,healthy,healthy
+18,1.48,healthy,healthy,healthy,healthy,healthy
+19,1.56,healthy,healthy,healthy,healthy,healthy
+20,1.64,healthy,healthy,healthy,healthy,healthy
+21,1.72,healthy,healthy,healthy,healthy,healthy
+22,1.8,healthy,healthy,healthy,healthy,healthy
+23,1.88,healthy,healthy,healthy,healthy,healthy
+24,1.96,unbalance,machine fault,healthy,healthy,healthy
+25,2.04,unbalance,machine fault,healthy,healthy,healthy
+26,2.12,unbalance,machine fault,healthy,healthy,healthy
+27,2.2,unbalance,machine fault,healthy,healthy,healthy
+28,2.28,unbalance,machine fault,healthy,healthy,healthy
+29,2.36,unbalance,machine fault,healthy,healthy,healthy
+30,2.44,unbalance,machine fault,machine fault,machine fault,machine fault
+31,2.52,unbalance,machine fault,machine fault,machine fault,machine fault
+32,2.6,unbalance,machine fault,machine fault,machine fault,machine fault
+33,2.68,unbalance,machine fault,machine fault,machine fault,machine fault
+34,2.76,unbalance,machine fault,machine fault,machine fault,machine fault
+35,2.84,unbalance,machine fault,machine fault,machine fault,machine fault
+36,2.92,unbalance,machine fault,machine fault,machine fault,machine fault
+37,3.0,unbalance,machine fault,machine fault,machine fault,machine fault
+38,3.08,unbalance,machine fault,machine fault,machine fault,machine fault
+39,3.16,unbalance,machine fault,machine fault,machine fault,machine fault
+40,3.24,unbalance,machine fault,machine fault,machine fault,machine fault
+41,3.32,unbalance,machine fault,machine fault,machine fault,machine fault
+42,3.4,unbalance,machine fault,machine fault,machine fault,machine fault
+43,3.48,unbalance,machine fault,machine fault,machine fault,machine fault
+44,3.56,unbalance,machine fault,machine fault,machine fault,machine fault
+45,3.64,unbalance,machine fault,machine fault,machine fault,machine fault
+46,3.72,unbalance,machine fault,machine fault,machine fault,machine fault
+47,3.8,unbalance,machine fault,machine fault,machine fault,machine fault
+48,3.88,loose mount,sensor / mount fault,machine fault,sensor / mount fault,machine fault
+49,3.96,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+50,4.04,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+51,4.12,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+52,4.2,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+53,4.28,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+54,4.36,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+55,4.44,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+56,4.52,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+57,4.6,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+58,4.68,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+59,4.76,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+60,4.84,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+61,4.92,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+62,5.0,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+63,5.08,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+64,5.16,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+65,5.24,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+66,5.32,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+67,5.4,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+68,5.48,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+69,5.56,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+70,5.64,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+71,5.72,loose mount,sensor / mount fault,machine fault,sensor / mount fault,sensor / mount fault
+72,5.8,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+73,5.88,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+74,5.96,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+75,6.04,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+76,6.12,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+77,6.2,healthy,healthy,machine fault,sensor / mount fault,sensor / mount fault
+78,6.28,healthy,healthy,healthy,healthy,healthy
+79,6.36,healthy,healthy,healthy,healthy,healthy
+80,6.44,healthy,healthy,healthy,healthy,healthy
+81,6.52,healthy,healthy,healthy,healthy,healthy
+82,6.6,healthy,healthy,healthy,healthy,healthy
+83,6.68,healthy,healthy,healthy,healthy,healthy
+84,6.76,healthy,healthy,healthy,healthy,healthy
+85,6.84,healthy,healthy,healthy,healthy,healthy
+86,6.92,healthy,healthy,healthy,healthy,healthy
+87,7.0,healthy,healthy,healthy,healthy,healthy
+88,7.08,healthy,healthy,healthy,healthy,healthy
+89,7.16,healthy,healthy,healthy,healthy,healthy
+90,7.24,healthy,healthy,healthy,healthy,healthy
+91,7.32,healthy,healthy,healthy,healthy,healthy
+92,7.4,healthy,healthy,healthy,healthy,healthy
+93,7.48,healthy,healthy,healthy,healthy,healthy
+94,7.56,healthy,healthy,healthy,healthy,healthy
+95,7.64,healthy,healthy,healthy,healthy,healthy
+96,7.72,gain loss,sensor / mount fault,healthy,sensor / mount fault,healthy
+97,7.8,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+98,7.88,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+99,7.96,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+100,8.04,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+101,8.12,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+102,8.2,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+103,8.28,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+104,8.36,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+105,8.44,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+106,8.52,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+107,8.6,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+108,8.68,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+109,8.76,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+110,8.84,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+111,8.92,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+112,9.0,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+113,9.08,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+114,9.16,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+115,9.24,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+116,9.32,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+117,9.4,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+118,9.48,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+119,9.56,gain loss,sensor / mount fault,healthy,sensor / mount fault,sensor / mount fault
+120,9.64,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+121,9.72,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+122,9.8,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+123,9.88,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+124,9.96,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+125,10.04,looseness,machine fault,healthy,sensor / mount fault,sensor / mount fault
+126,10.12,looseness,machine fault,machine fault,machine fault,machine fault
+127,10.2,looseness,machine fault,machine fault,machine fault,machine fault
+128,10.28,looseness,machine fault,machine fault,machine fault,machine fault
+129,10.36,looseness,machine fault,machine fault,machine fault,machine fault
+130,10.44,looseness,machine fault,machine fault,machine fault,machine fault
+131,10.52,looseness,machine fault,machine fault,machine fault,machine fault
+132,10.6,looseness,machine fault,machine fault,machine fault,machine fault
+133,10.68,looseness,machine fault,machine fault,machine fault,machine fault
+134,10.76,looseness,machine fault,machine fault,machine fault,machine fault
+135,10.84,looseness,machine fault,machine fault,machine fault,machine fault
+136,10.92,looseness,machine fault,machine fault,machine fault,machine fault
+137,11.0,looseness,machine fault,machine fault,machine fault,machine fault
+138,11.08,looseness,machine fault,machine fault,machine fault,machine fault
+139,11.16,looseness,machine fault,machine fault,machine fault,machine fault
+140,11.24,looseness,machine fault,machine fault,machine fault,machine fault
+141,11.32,looseness,machine fault,machine fault,machine fault,machine fault
+142,11.4,looseness,machine fault,machine fault,machine fault,machine fault
+143,11.48,looseness,machine fault,machine fault,machine fault,machine fault
